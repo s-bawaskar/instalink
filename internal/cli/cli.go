@@ -1,4 +1,6 @@
-package main
+// Package cli implements the "instalink convert | compress | formats" command line.
+// It never starts the server: conversions run in-process through package convert.
+package cli
 
 import (
 	"fmt"
@@ -7,6 +9,10 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"instalink/internal/app"
+	"instalink/internal/convert"
+	"instalink/internal/winos"
 )
 
 const cliHelp = `Instalink command line
@@ -25,19 +31,18 @@ Options
 Formats: jpg png webp bmp tiff pdf zip mp3 wav ogg m4a mp4 webm html json csv
 Run with no arguments to open the app.`
 
-// runCLI handles "instalink convert|compress|formats ..." without starting the app.
-func runCLI(args []string) int {
-	attachConsole()
+// Run handles "instalink convert|compress|formats ..." without starting the app.
+func Run(args []string) int {
+	winos.AttachConsole()
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		fmt.Println(cliHelp)
 		return 0
 	}
 	cmd := args[0]
 
-	appdata, _ := os.UserConfigDir()
-	st := &Store{dir: filepath.Join(appdata, "Instalink")}
-	st.load() // read-only: gives us the user's presets
-	sv := &Server{st: st}
+	dataDir := app.DataDir()
+	settings := app.LoadSettings(dataDir) // read-only: gives us the user's presets
+	allOps := func(path string) []convert.Op { return convert.AllOps(path, dataDir, settings.Presets) }
 
 	var files []string
 	var out, preset, target string
@@ -86,7 +91,7 @@ func runCLI(args []string) int {
 	}
 
 	if cmd == "formats" {
-		for _, o := range sv.allOps(files[0]) {
+		for _, o := range allOps(files[0]) {
 			kind := "tool"
 			if o.Kind == "fmt" {
 				kind = "format"
@@ -109,7 +114,7 @@ func runCLI(args []string) int {
 		if dir == "" {
 			dir = filepath.Dir(in[0])
 		}
-		outs, err := convertCore(st.dir, op, in, arg, dir)
+		outs, err := convert.Run(dataDir, op, in, arg, dir)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", filepath.Base(in[0]), err)
 			fail++
@@ -124,12 +129,12 @@ func runCLI(args []string) int {
 	switch {
 	case cmd == "compress":
 		for _, f := range files {
-			switch e := extOf(f); {
-			case isImageExt(e):
+			switch e := convert.ExtOf(f); {
+			case convert.IsImageExt(e):
 				run("img-compress", "", []string{f})
 			case e == "pdf":
 				run("pdf-compress", "", []string{f})
-			case isVideoExt(e):
+			case convert.IsVideoExt(e):
 				run("video-compress", "", []string{f})
 			default:
 				fmt.Fprintf(os.Stderr, "%s: can't compress this file type\n", filepath.Base(f))
@@ -138,8 +143,8 @@ func runCLI(args []string) int {
 		}
 	case cmd == "convert" && preset != "":
 		for _, f := range files {
-			var hit *Op
-			ops := presetOps(f, ffmpegPath(st.dir) != "", st.Settings.Presets)
+			var hit *convert.Op
+			ops := convert.PresetOps(f, convert.FFmpegPath(dataDir) != "", settings.Presets)
 			sort.SliceStable(ops, func(i, j int) bool { return ops[i].Label < ops[j].Label })
 			for i := range ops {
 				if strings.Contains(strings.ToLower(ops[i].Label), strings.ToLower(preset)) {
@@ -161,12 +166,12 @@ func runCLI(args []string) int {
 		}
 		for _, f := range files {
 			op, arg := "conv", target
-			if len(adv) > 0 && inList(target, "jpg", "png", "webp", "bmp", "tiff") && isImageExt(extOf(f)) {
+			if len(adv) > 0 && convert.InList(target, "jpg", "png", "webp", "bmp", "tiff") && convert.IsImageExt(convert.ExtOf(f)) {
 				adv.Set("fmt", target)
 				op, arg = "img-adv", adv.Encode()
 			}
-			if !supports(sv.allOps(f), op, arg, target) {
-				fmt.Fprintf(os.Stderr, "%s: can't convert .%s to %s (try: instalink formats %q)\n", filepath.Base(f), extOf(f), target, f)
+			if !supports(allOps(f), op, arg, target) {
+				fmt.Fprintf(os.Stderr, "%s: can't convert .%s to %s (try: instalink formats %q)\n", filepath.Base(f), convert.ExtOf(f), target, f)
 				fail++
 				continue
 			}
@@ -178,7 +183,7 @@ func runCLI(args []string) int {
 	}
 
 	if send && len(results) > 0 {
-		if postExt(8765, "send", results) {
+		if app.PostExt(8765, "send", results) {
 			fmt.Printf("sent %d file(s) to your phone\n", len(results))
 		} else {
 			fmt.Fprintln(os.Stderr, "Instalink isn't running, so nothing was sent to the phone")
@@ -190,7 +195,7 @@ func runCLI(args []string) int {
 	return 0
 }
 
-func supports(ops []Op, op, arg, target string) bool {
+func supports(ops []convert.Op, op, arg, target string) bool {
 	for _, o := range ops {
 		if o.Op == op && o.Arg == arg {
 			return true

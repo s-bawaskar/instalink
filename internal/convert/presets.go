@@ -1,4 +1,4 @@
-package main
+package convert
 
 import (
 	"net/url"
@@ -15,7 +15,7 @@ type Preset struct {
 	Quality int    `json:"quality,omitempty"` // image: JPEG quality 1–100; video: CRF (lower = better)
 }
 
-var builtinPresets = []Preset{
+var BuiltinPresets = []Preset{
 	{Name: "Chat / WhatsApp (1600px, small)", Kind: "image", Fmt: "jpg", Max: 1600, Quality: 72},
 	{Name: "Instagram (1080px)", Kind: "image", Fmt: "jpg", Max: 1080, Quality: 85},
 	{Name: "Thumbnail (400px)", Kind: "image", Fmt: "jpg", Max: 400, Quality: 80},
@@ -39,7 +39,7 @@ func presetTag(name string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-func (p Preset) toOp(haveFFmpeg bool) Op {
+func (p Preset) ToOp(haveFFmpeg bool) Op {
 	v := url.Values{}
 	v.Set("tag", presetTag(p.Name))
 	if p.Kind == "video" {
@@ -61,37 +61,23 @@ func (p Preset) toOp(haveFFmpeg bool) Op {
 	return Op{Op: "img-adv", Label: p.Name, Arg: v.Encode(), Kind: "preset"}
 }
 
-func isImageExt(e string) bool {
-	return inList(e, "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff")
-}
-func isVideoExt(e string) bool { return inList(e, "mp4", "mov", "mkv", "avi", "webm", "m4v") }
-
-// presetOps lists the built-in and user presets that apply to a file.
-func presetOps(path string, haveFFmpeg bool, user []Preset) []Op {
-	e := extOf(path)
+// PresetOps lists the built-in and user presets that apply to a file.
+func PresetOps(path string, haveFFmpeg bool, user []Preset) []Op {
+	e := ExtOf(path)
 	kind := ""
 	switch {
-	case isImageExt(e):
+	case IsImageExt(e):
 		kind = "image"
-	case isVideoExt(e):
+	case IsVideoExt(e):
 		kind = "video"
 	default:
 		return nil
 	}
 	var ops []Op
-	for _, p := range append(append([]Preset{}, builtinPresets...), user...) {
+	for _, p := range append(append([]Preset{}, BuiltinPresets...), user...) {
 		if p.Kind == kind {
-			ops = append(ops, p.toOp(haveFFmpeg))
+			ops = append(ops, p.ToOp(haveFFmpeg))
 		}
 	}
 	return ops
-}
-
-// allOps is every conversion offered for a file: formats, tools and presets.
-func (sv *Server) allOps(path string) []Op {
-	sv.st.mu.Lock()
-	user := append([]Preset{}, sv.st.Settings.Presets...)
-	sv.st.mu.Unlock()
-	ff := ffmpegPath(sv.st.dir) != ""
-	return append(opsFor(path, ff), presetOps(path, ff, user)...)
 }

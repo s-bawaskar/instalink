@@ -1,8 +1,10 @@
-package main
+package app
 
 import (
 	"fmt"
 	"os"
+
+	"instalink/internal/winos"
 
 	"fyne.io/systray"
 )
@@ -22,16 +24,16 @@ func (sv *Server) appURL(hash string) string {
 }
 
 func (sv *Server) sendClipboardToPhone() {
-	if t := clipGet(); t != "" {
+	if t := winos.ClipGet(); t != "" {
 		sv.addText(t, "laptop")
 	}
 }
 
-// runDesktop owns the main thread: tray icon, menu and global hotkeys. It returns when the user quits.
-func runDesktop(sv *Server) {
-	registerHotkeys(map[rune]func(){
-		'N': func() { openApp(sv.appURL("#quicknote")) }, // Ctrl+Alt+N
-		'C': sv.sendClipboardToPhone,                     // Ctrl+Alt+C
+// RunDesktop owns the main thread: tray icon, menu and global hotkeys. It returns when the user quits.
+func (sv *Server) RunDesktop() {
+	winos.RegisterHotkeys(map[rune]func(){
+		'N': func() { winos.OpenApp(sv.appURL("#quicknote")) }, // Ctrl+Alt+N
+		'C': sv.sendClipboardToPhone,                           // Ctrl+Alt+C
 	})
 
 	systray.Run(func() {
@@ -46,7 +48,7 @@ func runDesktop(sv *Server) {
 		mRecv := systray.AddMenuItem("Open received files", "")
 		mWatch := systray.AddMenuItem("Open send folder", "Drop files here to send them to your phone")
 		systray.AddSeparator()
-		mAuto := systray.AddMenuItemCheckbox("Start with Windows", "", autostartEnabled())
+		mAuto := systray.AddMenuItemCheckbox("Start with Windows", "", winos.AutostartEnabled())
 		mOpenLinks := systray.AddMenuItemCheckbox("Open links from phone automatically", "", false)
 		mSync := systray.AddMenuItemCheckbox("Send copied text to phone", "", false)
 		systray.AddSeparator()
@@ -58,7 +60,7 @@ func runDesktop(sv *Server) {
 			sv.st.mu.Unlock()
 			setCheck(mOpenLinks, s.AutoOpen)
 			setCheck(mSync, s.ClipSync)
-			setCheck(mAuto, autostartEnabled())
+			setCheck(mAuto, winos.AutostartEnabled())
 		}
 		toggle := func(f func(*Settings)) {
 			sv.st.mu.Lock()
@@ -73,9 +75,9 @@ func runDesktop(sv *Server) {
 			for {
 				select {
 				case <-mOpen.ClickedCh:
-					openApp(sv.appURL(""))
+					winos.OpenApp(sv.appURL(""))
 				case <-mNote.ClickedCh:
-					openApp(sv.appURL("#quicknote"))
+					winos.OpenApp(sv.appURL("#quicknote"))
 				case <-mClip.ClickedCh:
 					sv.sendClipboardToPhone()
 				case <-mRecv.ClickedCh:
@@ -83,15 +85,15 @@ func runDesktop(sv *Server) {
 					d := sv.st.Settings.FilesDir
 					sv.st.mu.Unlock()
 					os.MkdirAll(d, 0o755)
-					openFolder(d)
+					winos.OpenFolder(d)
 				case <-mWatch.ClickedCh:
 					sv.st.mu.Lock()
 					d := sv.st.Settings.WatchDir
 					sv.st.mu.Unlock()
 					os.MkdirAll(d, 0o755)
-					openFolder(d)
+					winos.OpenFolder(d)
 				case <-mAuto.ClickedCh:
-					setAutostart(!autostartEnabled())
+					winos.SetAutostart(!winos.AutostartEnabled())
 					refresh()
 				case <-mOpenLinks.ClickedCh:
 					toggle(func(s *Settings) { s.AutoOpen = !s.AutoOpen })

@@ -1,4 +1,4 @@
-package main
+package winos
 
 import (
 	"bytes"
@@ -33,18 +33,9 @@ func gmem(b []byte) (uintptr, error) {
 	return h, nil
 }
 
-// clipOwnWrite runs a clipboard write and marks it as ours so the clipboard watcher doesn't echo it to the phone.
-func clipOwnWrite(fn func() error) error {
-	clipMu.Lock()
-	defer clipMu.Unlock()
-	err := fn()
-	clipLastSeq = clipSeq()
-	return err
-}
-
-// clipFile puts a received file on the clipboard: as a file (paste into Explorer, chats, mail) and,
+// ClipFile puts a received file on the clipboard: as a file (paste into Explorer, chats, mail) and,
 // for images, also as pixels (paste into Paint, Word, Slack…).
-func clipFile(path string, isImage bool) error {
+func ClipFile(path string, isImage bool) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return err

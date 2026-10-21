@@ -17,7 +17,7 @@ if ($Uninstall) {
 }
 
 New-Item -ItemType Directory -Force $dest | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'instalink.exe') $dest -Force
+Copy-Item (Join-Path (Split-Path $PSScriptRoot) 'instalink.exe') $dest -Force
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 $s.TargetPath = Join-Path $dest 'instalink.exe'
 $s.Save()

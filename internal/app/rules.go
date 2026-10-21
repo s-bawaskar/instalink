@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"log"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"instalink/internal/convert"
 )
 
 // Rule turns a folder into an auto-converter: anything dropped in is converted with Action
@@ -43,7 +45,7 @@ func (sv *Server) rulesLoop() {
 				low := strings.ToLower(name)
 				p := filepath.Join(r.Folder, name)
 				if e.IsDir() || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "~") || ignored[p] ||
-					inList(filepath.Ext(low), ".tmp", ".crdownload", ".part", ".partial") {
+					convert.InList(filepath.Ext(low), ".tmp", ".crdownload", ".part", ".partial") {
 					continue
 				}
 				info, err := e.Info()
@@ -63,7 +65,7 @@ func (sv *Server) rulesLoop() {
 }
 
 func (sv *Server) applyRule(r Rule, p string, ignored map[string]bool) {
-	var op Op
+	var op convert.Op
 	found := false
 	for _, o := range sv.allOps(p) {
 		if o.Op+"|"+o.Arg == r.Action && o.Needs == "" {
@@ -76,14 +78,14 @@ func (sv *Server) applyRule(r Rule, p string, ignored map[string]bool) {
 		return
 	}
 	name := filepath.Base(p)
-	outs, err := convertCore(sv.st.dir, op.Op, []string{p}, op.Arg, filepath.Join(r.Folder, "Converted"))
+	outs, err := convert.Run(sv.st.dir, op.Op, []string{p}, op.Arg, filepath.Join(r.Folder, "Converted"))
 	dest := "Done"
 	if err != nil {
 		dest = "Failed"
 		log.Printf("rule %s: %s: %v", r.Folder, name, err)
 		sv.toast("Couldn't convert " + name + ": " + err.Error())
 	}
-	os.Rename(p, uniquePath(filepath.Join(r.Folder, dest), name))
+	os.Rename(p, convert.UniquePath(filepath.Join(r.Folder, dest), name))
 	if err != nil {
 		return
 	}

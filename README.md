@@ -6,9 +6,11 @@ One small Windows exe (tray app) + a web page your phone opens. LAN only, no acc
 ## Run
 
 ```
-.\build.ps1      # tests + builds instalink.exe
-.\install.ps1    # optional: installs for your user and starts it
+.\scripts\build.ps1      # tests + builds instalink.exe in the repo root
+.\scripts\install.ps1    # optional: installs for your user and starts it
 ```
+
+Requires Go (`winget install GoLang.Go`).
 
 1. Start `instalink.exe`. A tray icon appears (maybe under the `^` arrow). Allow **Private networks** in the Windows Firewall prompt.
 2. Tray → **Open Instalink** → **Devices** tab → scan the QR with your iPhone camera (same Wi-Fi). Each code works once, for 5 minutes.
@@ -37,6 +39,23 @@ new Shortcut → *Show in Share Sheet* → **Get Contents of URL** → URL `http
 | Quick note | **Ctrl+Alt+N** |
 | Tray | Start with Windows, auto-open links from phone, open folders |
 
+## Project layout
+
+```
+cmd/instalink/       entry point: flags, single-instance check, wiring
+internal/app/        server: state (store.go), HTTP API grouped by feature (pair, inbox, tools,
+                     notes, events, settings, ext, static), background loops (watch, rules,
+                     clipboard) and the tray (desktop_windows.go)
+internal/convert/    conversion engine — images, PDF, FFmpeg, archives, text, presets.
+                     No server dependency: the app, the CLI and the folder rules all call convert.Run
+internal/cli/        instalink convert | compress | formats
+internal/winos/      Windows-only glue: clipboard (text, files, images), Explorer menu, autostart, hotkeys
+web/                 the UI the phone and PC load: index.html, app.css, app.js (embedded in the exe)
+scripts/             build.ps1, install.ps1
+```
+
+Data lives in `%APPDATA%\Instalink` (state, logs, optional FFmpeg); received files in `Downloads\Instalink` (configurable).
+
 ## Security model
 
 - Binds to the LAN. Anything not on the PC itself needs a device token (issued by QR pairing); revoke devices on the PC.
@@ -47,4 +66,3 @@ new Shortcut → *Show in Share Sheet* → **Get Contents of URL** → URL `http
 
 - iOS can't push to a closed page: items appear when you open Instalink again.
 - The page itself isn't cached for offline use (that requires HTTPS on iOS); only note edits made while the page is open are queued.
-- Data lives in `%APPDATA%\Instalink`; received files in `Downloads\Instalink` (configurable).

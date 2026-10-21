@@ -1,4 +1,4 @@
-package main
+package convert
 
 import (
 	"bytes"
@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
@@ -77,36 +76,6 @@ func TestFitNeverUpscales(t *testing.T) {
 	}
 }
 
-func TestPDFTools(t *testing.T) {
-	dir := t.TempDir()
-	st := &Store{dir: dir, Tokens: map[string]string{}, Notes: map[string]*Note{}, Paths: map[string]string{},
-		pairing: map[string]time.Time{}, subs: map[chan string]bool{}}
-	st.Settings.FilesDir = filepath.Join(dir, "out")
-	sv := &Server{st: st}
-	a := sv.addFile("testdata/a.pdf", 0, "laptop")
-	b := sv.addFile("testdata/b.pdf", 0, "laptop")
-
-	pages := func(it Item) int {
-		n, err := api.PageCountFile(context.Background(), st.Paths[it.ID])
-		if err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	m, err := sv.runTool("pdf-merge", []string{a.ID, b.ID}, "", "laptop")
-	if err != nil || pages(m) != 5 {
-		t.Fatalf("merge: %v pages=%d", err, pages(m))
-	}
-	s, err := sv.runTool("pdf-split", []string{a.ID}, "2-3", "laptop")
-	if err != nil || pages(s) != 2 {
-		t.Fatalf("split: %v", err)
-	}
-	c, err := sv.runTool("pdf-compress", []string{a.ID}, "", "laptop")
-	if err != nil || pages(c) != 3 {
-		t.Fatalf("compress: %v", err)
-	}
-}
-
 func TestConvertExtras(t *testing.T) {
 	dir := t.TempDir()
 	// csv -> json -> csv
@@ -165,7 +134,7 @@ func TestAdvancedImageAndPresets(t *testing.T) {
 	f.Close()
 
 	// crop the right half, then cap the longest side
-	outs, err := convertCore(dir, "img-adv", []string{src}, "fmt=jpg&crop=0.5,0,0.5,1&max=100&q=60&tag=half", dir)
+	outs, err := Run(dir, "img-adv", []string{src}, "fmt=jpg&crop=0.5,0,0.5,1&max=100&q=60&tag=half", dir)
 	if err != nil || len(outs) != 1 || !strings.Contains(outs[0], "-half.jpg") {
 		t.Fatalf("img-adv: %v %v", err, outs)
 	}
@@ -176,11 +145,11 @@ func TestAdvancedImageAndPresets(t *testing.T) {
 		t.Fatalf("got %dx%d, want 100x100", cfg.Width, cfg.Height)
 	}
 	// bad crop input is ignored, not fatal
-	if _, err := convertCore(dir, "img-adv", []string{src}, "crop=2,0,1,1", dir); err != nil {
+	if _, err := Run(dir, "img-adv", []string{src}, "crop=2,0,1,1", dir); err != nil {
 		t.Fatal(err)
 	}
 
-	ops := presetOps(src, true, []Preset{{Name: "Mine", Kind: "image", Fmt: "png", Max: 50}})
+	ops := PresetOps(src, true, []Preset{{Name: "Mine", Kind: "image", Fmt: "png", Max: 50}})
 	var mine *Op
 	for i := range ops {
 		if ops[i].Label == "Mine" {
@@ -190,11 +159,56 @@ func TestAdvancedImageAndPresets(t *testing.T) {
 	if mine == nil || len(ops) != 5 { // 4 built-in image presets + 1 user
 		t.Fatalf("presets: %+v", ops)
 	}
-	o2, err := convertCore(dir, mine.Op, []string{src}, mine.Arg, dir)
+	o2, err := Run(dir, mine.Op, []string{src}, mine.Arg, dir)
 	if err != nil || !strings.HasSuffix(o2[0], "-mine.png") {
 		t.Fatalf("user preset: %v %v", err, o2)
 	}
-	if len(presetOps(filepath.Join(dir, "a.pdf"), true, nil)) != 0 {
+	if len(PresetOps(filepath.Join(dir, "a.pdf"), true, nil)) != 0 {
 		t.Fatal("pdf should have no presets")
+	}
+}
+
+func TestPDFTools(t *testing.T) {
+	dir, out := t.TempDir(), t.TempDir()
+	a, b := filepath.Join("testdata", "a.pdf"), filepath.Join("testdata", "b.pdf")
+	pages := func(p string) int {
+		n, err := api.PageCountFile(context.Background(), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	m, err := Run(dir, "pdf-merge", []string{a, b}, "", out)
+	if err != nil || pages(m[0]) != 5 {
+		t.Fatalf("merge: %v", err)
+	}
+	s, err := Run(dir, "pdf-split", []string{a}, "2-3", out)
+	if err != nil || pages(s[0]) != 2 {
+		t.Fatalf("split: %v", err)
+	}
+	c, err := Run(dir, "pdf-compress", []string{a}, "", out)
+	if err != nil || pages(c[0]) != 3 {
+		t.Fatalf("compress: %v", err)
+	}
+}
+
+func TestOpsPerFileType(t *testing.T) {
+	has := func(ops []Op, op, arg string) bool {
+		for _, o := range ops {
+			if o.Op == op && o.Arg == arg {
+				return true
+			}
+		}
+		return false
+	}
+	img := OpsFor("a.png", true)
+	if !has(img, "conv", "jpg") || has(img, "conv", "png") || !has(img, "conv", "zip") {
+		t.Fatalf("png ops wrong: %+v", img)
+	}
+	if !has(OpsFor("a.heic", true), "conv", "png") || !has(OpsFor("a.zip", true), "unzip", "") {
+		t.Fatal("heic/zip ops wrong")
+	}
+	if ops := OpsFor("a.mp4", false); len(ops) == 0 || ops[0].Needs != "ffmpeg" {
+		t.Fatalf("video ops should need ffmpeg: %+v", ops)
 	}
 }

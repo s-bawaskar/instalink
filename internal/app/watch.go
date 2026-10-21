@@ -1,11 +1,12 @@
-package main
+package app
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
+
+	"instalink/internal/convert"
 )
 
 // watchLoop sends anything dropped into the watch folder to the phone, then files it under Sent/.
@@ -43,7 +44,7 @@ func (sv *Server) watchLoop() {
 				prev[name] = cur
 				continue
 			}
-			dest := uniquePath(filepath.Join(dir, "Sent"), name)
+			dest := convert.UniquePath(filepath.Join(dir, "Sent"), name)
 			if os.Rename(filepath.Join(dir, name), dest) != nil {
 				continue // locked; retry next tick
 			}
@@ -54,37 +55,6 @@ func (sv *Server) watchLoop() {
 			if !seen[n] {
 				delete(prev, n)
 			}
-		}
-	}
-}
-
-var (
-	clipMu      sync.Mutex
-	clipLastSeq uint32
-)
-
-// clipboardLoop pushes new PC clipboard text to the phone when clipboard sync is on.
-func (sv *Server) clipboardLoop() {
-	clipMu.Lock()
-	clipLastSeq = clipSeq()
-	clipMu.Unlock()
-	for range time.Tick(700 * time.Millisecond) {
-		clipMu.Lock()
-		seq := clipSeq()
-		changed := seq != clipLastSeq
-		clipLastSeq = seq
-		clipMu.Unlock()
-		if !changed {
-			continue
-		}
-		sv.st.mu.Lock()
-		on := sv.st.Settings.ClipSync
-		sv.st.mu.Unlock()
-		if !on {
-			continue
-		}
-		if t := clipGet(); t != "" && len(t) < 100000 {
-			sv.addText(t, "laptop")
 		}
 	}
 }

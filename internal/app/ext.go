@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -7,13 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"instalink/internal/convert"
+	"instalink/internal/winos"
 )
 
-// ext handles files handed over from outside the app (Explorer right-click, Send to, command line).
+// Ext handles files handed over from outside the app (Explorer right-click, Send to, command line).
 //
 //	mode "send":    add each file to the inbox so the phone gets it
 //	mode "convert": stage the files and open the Convert tab with them loaded
-func (sv *Server) ext(mode string, paths []string) {
+func (sv *Server) Ext(mode string, paths []string) {
 	sent := 0
 	for _, p := range paths {
 		abs, err := filepath.Abs(p)
@@ -58,12 +61,12 @@ func (sv *Server) flushStage() {
 	sv.st.broadcast("stage", nil)
 	sv.st.mu.Unlock()
 	if !local { // no Instalink window open: bring one up; it picks the files up on load
-		openApp(fmt.Sprintf("http://localhost:%d/", sv.port))
+		winos.OpenApp(fmt.Sprintf("http://localhost:%d/", sv.port))
 	}
 }
 
-// postExt hands files to an already-running instance.
-func postExt(port int, mode string, paths []string) bool {
+// PostExt hands files to an already-running instance.
+func PostExt(port int, mode string, paths []string) bool {
 	v := url.Values{"mode": {mode}}
 	for _, p := range paths {
 		if abs, err := filepath.Abs(p); err == nil {
@@ -86,7 +89,7 @@ func (sv *Server) extRoutes(mux *http.ServeMux) {
 		if mode != "send" {
 			mode = "convert"
 		}
-		sv.ext(mode, r.Form["path"])
+		sv.Ext(mode, r.Form["path"])
 		w.WriteHeader(204)
 	}))
 	// Files staged for conversion; reading them clears the queue.
@@ -103,7 +106,7 @@ func (sv *Server) extRoutes(mux *http.ServeMux) {
 	// Every preset as a ready-to-use op, for the auto-convert folder picker.
 	mux.HandleFunc("/api/presets", sv.localOnly(func(w http.ResponseWriter, r *http.Request) {
 		sv.st.mu.Lock()
-		all := append(append([]Preset{}, builtinPresets...), sv.st.Settings.Presets...)
+		all := append(append([]convert.Preset{}, convert.BuiltinPresets...), sv.st.Settings.Presets...)
 		sv.st.mu.Unlock()
 		type pa struct {
 			Label string `json:"label"`
@@ -112,7 +115,7 @@ func (sv *Server) extRoutes(mux *http.ServeMux) {
 		}
 		out := []pa{}
 		for _, p := range all {
-			o := p.toOp(true)
+			o := p.ToOp(true)
 			out = append(out, pa{p.Name, o.Op + "|" + o.Arg, p.Kind})
 		}
 		writeJSON(w, out)
@@ -120,8 +123,8 @@ func (sv *Server) extRoutes(mux *http.ServeMux) {
 	// Explorer right-click menu + Send to
 	mux.HandleFunc("/api/shell", sv.localOnly(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
-			setShell(r.URL.Query().Get("on") == "1")
+			winos.SetShell(r.URL.Query().Get("on") == "1")
 		}
-		writeJSON(w, map[string]bool{"on": shellEnabled()})
+		writeJSON(w, map[string]bool{"on": winos.ShellEnabled()})
 	}))
 }
