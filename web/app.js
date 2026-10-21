@@ -123,7 +123,7 @@ function renderItems(){
       body=`<div class="ti"><a href="${esc(i.text)}" target="_blank" rel="noopener">${esc(host(i.text)||i.text)}</a></div><div class="sub"><span class="u">${esc(i.text)}</span></div><div class="sub">${meta}</div>`;
       acts=`<button class="icon-btn" data-a="copy" title="Copy link">${ICON('copy')}</button><a class="icon-btn" href="${esc(i.text)}" target="_blank" rel="noopener" title="Open">${ICON('ext')}</a>`}
     else if(i.kind==='file'){
-      lead=isImg(i.name)?`<div class="lead"><img data-a="view" loading="lazy" src="${fileUrl(i)}" alt="${esc(i.name)}"></div>`:`<div class="lead">${fileTile(i.name)}</div>`;
+      lead=isImg(i.name)?`<div class="lead"><img data-a="view" loading="lazy" decoding="async" src="${fileUrl(i)}" alt="${esc(i.name)}"></div>`:`<div class="lead">${fileTile(i.name)}</div>`;
       const pdf=extOf(i.name)==='pdf'?`<button class="sel" data-a="pick" aria-label="Select to merge">${ICON('check')}</button>`:'';
       if(pdf)lead=lead.replace(/<\/div>$/,pdf+'</div>');
       body=`<div class="ti"><a href="${fileUrl(i)}" download="${esc(i.name)}">${esc(i.name)}</a></div><div class="sub">${sz(i.size)} · ${meta}</div>`;
@@ -262,7 +262,10 @@ function upload(f){return new Promise(res=>{
   const fin=ok=>{pc.innerHTML=ICON(ok?'check':'x');row.classList.add(ok?'ok':'err');setTimeout(()=>row.remove(),ok?1100:4500)};
   x.onload=()=>{if(x.status===200){fin(true);try{res(JSON.parse(x.responseText))}catch{res(null)}}else{fin(false);res(null)}};
   x.onerror=()=>{fin(false);res(null)};x.send(f)})}
-async function sendFiles(fs){const r=await Promise.all(fs.map(upload));return r.filter(Boolean).length}
+// upload a few at a time: a big multi-select otherwise copies every file at once and stalls the PC
+async function uploadAll(fs,n=2){const out=new Array(fs.length);let k=0;
+  await Promise.all(Array.from({length:Math.min(n,fs.length)},async()=>{while(k<fs.length){const i=k++;out[i]=await upload(fs[i])}}));return out}
+async function sendFiles(fs){return (await uploadAll(fs)).filter(Boolean).length}
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};
 const nameFix=(f,i=0)=>!f.name||/^(image|blob)\.(png|jpe?g|gif|webp)$/i.test(f.name)?new File([f],`pasted-${stamp()}${i?'-'+i:''}.${(f.type.split('/')[1]||'png').replace('jpeg','jpg')}`,{type:f.type}):f;
 const filesFrom=dt=>{if(!dt)return[];let fs=[...(dt.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);if(!fs.length)fs=[...(dt.files||[])];return fs.map(nameFix)};
@@ -342,7 +345,7 @@ function newJob(list,msg){
 async function convertBatch(files){
   if(!files.length)return;
   const ui=newJob(files,'Uploading…');
-  const its=(await Promise.all(files.map(f=>upload(f)))).filter(Boolean);
+  const its=(await uploadAll(files)).filter(Boolean);
   ui.pg.remove();
   if(!its.length){ui.st.textContent='Upload failed';return}
   convertIts(its,ui)}
@@ -387,7 +390,7 @@ function askArg(o){return new Promise(res=>{
   sheet.addEventListener('close',()=>res(v),{once:true})})}
 function renderRecent(){
   const rc=items.filter(i=>i.conv).slice(0,6),el=$('#recent');el.classList.toggle('hide',!rc.length);
-  el.innerHTML=rc.length?'<h3>Recent conversions</h3>'+rc.map(i=>`<div class="dev"><div class="lead" style="width:44px;height:44px">${isImg(i.name)?`<img src="${fileUrl(i)}" loading="lazy" alt="" data-a="x">`:fileTile(i.name)}</div><div style="flex:1;min-width:0"><div class="ti"><a href="${fileUrl(i)}" download="${esc(i.name)}">${esc(i.name)}</a></div><div class="sub">${sz(i.size)} · ${ago(i.time)}</div></div><button class="icon-btn" data-rcopy="${i.id}" title="Copy">${ICON('copy')}</button></div>`).join(''):'';
+  el.innerHTML=rc.length?'<h3>Recent conversions</h3>'+rc.map(i=>`<div class="dev"><div class="lead" style="width:44px;height:44px">${isImg(i.name)?`<img src="${fileUrl(i)}" loading="lazy" decoding="async" alt="" data-a="x">`:fileTile(i.name)}</div><div style="flex:1;min-width:0"><div class="ti"><a href="${fileUrl(i)}" download="${esc(i.name)}">${esc(i.name)}</a></div><div class="sub">${sz(i.size)} · ${ago(i.time)}</div></div><button class="icon-btn" data-rcopy="${i.id}" title="Copy">${ICON('copy')}</button></div>`).join(''):'';
   el.querySelectorAll('[data-rcopy]').forEach(b=>b.onclick=()=>copyItem(items.find(i=>i.id===b.dataset.rcopy)))}
 (()=>{const z=$('#cdrop');['dragover','dragenter'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.add('over')}));['dragleave','drop'].forEach(v=>z.addEventListener(v,()=>z.classList.remove('over')));
   z.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();ov(false);convertBatch([...e.dataTransfer.files])});

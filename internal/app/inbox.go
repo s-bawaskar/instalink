@@ -60,7 +60,7 @@ func (sv *Server) inboxRoutes(mux *http.ServeMux) {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		n, err := io.Copy(f, r.Body)
+		n, err := copySynced(f, r.Body)
 		f.Close()
 		if err != nil {
 			os.Remove(p)
@@ -174,6 +174,33 @@ func (sv *Server) addText(text, from string) Item {
 		kind = "link"
 	}
 	return sv.addItem(Item{ID: newID(), Kind: kind, Text: text, From: from, Time: time.Now().UnixMilli()}, "")
+}
+
+// copySynced copies src to f, flushing to disk every 32 MB. Without it a large upload piles up
+// in Windows' write cache and then flushes in one burst that freezes the whole PC.
+func copySynced(f *os.File, src io.Reader) (int64, error) {
+	const step = 32 << 20
+	buf := make([]byte, 1<<20)
+	var total, unsynced int64
+	for {
+		n, rerr := src.Read(buf)
+		if n > 0 {
+			if _, err := f.Write(buf[:n]); err != nil {
+				return total, err
+			}
+			total += int64(n)
+			if unsynced += int64(n); unsynced >= step {
+				f.Sync()
+				unsynced = 0
+			}
+		}
+		if rerr == io.EOF {
+			return total, nil
+		}
+		if rerr != nil {
+			return total, rerr
+		}
+	}
 }
 
 func (sv *Server) addFile(path string, size int64, from string) Item {
