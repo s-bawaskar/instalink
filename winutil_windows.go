@@ -159,3 +159,15 @@ func registerHotkeys(keys map[rune]func()) {
 		}
 	}()
 }
+
+// attachConsole lets a GUI-subsystem build print to the terminal it was started from (command-line mode).
+func attachConsole() {
+	if r, _, _ := kernel32.NewProc("AttachConsole").Call(^uintptr(0)); r == 0 {
+		return
+	}
+	if _, err := os.Stdout.Stat(); err != nil { // not redirected: use the console
+		if f, err := os.OpenFile("CONOUT$", os.O_WRONLY, 0); err == nil {
+			os.Stdout, os.Stderr = f, f
+		}
+	}
+}

@@ -3,7 +3,6 @@ package main
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -15,14 +14,15 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 
-	_ "github.com/gen2brain/heic" // HEIC/HEIF decoder (iPhone photos), pure Go via WASM
 	"github.com/HugoSmits86/nativewebp"
+	_ "github.com/gen2brain/heic" // HEIC/HEIF decoder (iPhone photos), pure Go via WASM
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"golang.org/x/image/bmp"
 	xdraw "golang.org/x/image/draw"
@@ -118,102 +118,23 @@ func (sv *Server) runTool(op string, ids []string, arg, from string) (Item, erro
 	if len(in) == 0 {
 		return Item{}, errors.New("file not found")
 	}
-	first := in[0]
-	stem := strings.TrimSuffix(filepath.Base(first), filepath.Ext(first))
-
-	var out string
-	var err error
-	if op == "conv" {
-		op = convOp(extOf(first), arg)
-	}
-	switch op {
-	case "img-jpg", "img-png", "img-webp", "img-bmp", "img-tiff", "img-resize", "img-compress":
-		out, err = imageTool(op, first, stem, arg, outDir)
-	case "img-pdf":
-		out, err = imageToPDF(first, stem, outDir)
-	case "zip":
-		name := stem
-		if len(in) > 1 {
-			name = "instalink-files"
-		}
-		out = uniquePath(outDir, name+".zip")
-		err = zipFiles(in, out)
-	case "unzip":
-		paths, e := unzipTo(first, filepath.Join(outDir, stem))
-		if e != nil {
-			return Item{}, e
-		}
-		var last Item
-		for _, p := range paths {
-			if fi, e := os.Stat(p); e == nil {
-				last = sv.addFile(p, fi.Size(), from)
-			}
-		}
-		return last, nil
-	case "text-conv":
-		out, err = textConvert(first, stem, arg, outDir)
-	case "av-conv":
-		out = uniquePath(outDir, stem+"."+arg)
-		args := []string{"-i", first}
-		switch arg {
-		case "mp4":
-			args = append(args, "-c:v", "libx264", "-crf", "23", "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart")
-		case "webm":
-			args = append(args, "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-c:a", "libopus")
-		case "mp3":
-			args = append(args, "-vn", "-codec:a", "libmp3lame", "-q:a", "2")
-		case "ogg":
-			args = append(args, "-vn", "-codec:a", "libvorbis", "-q:a", "5")
-		case "m4a":
-			args = append(args, "-vn", "-codec:a", "aac", "-b:a", "192k")
-		case "wav":
-			args = append(args, "-vn")
-		}
-		err = runFFmpeg(st.dir, append(args, out)...)
-	case "pdf-merge":
-		if len(in) < 2 {
-			return Item{}, errors.New("select at least two PDFs")
-		}
-		out = uniquePath(outDir, stem+"-merged.pdf")
-		err = api.MergeCreateFile(context.Background(), in, out, false, nil)
-	case "pdf-compress":
-		out = uniquePath(outDir, stem+"-small.pdf")
-		err = api.OptimizeFile(context.Background(), first, out, nil, nil)
-	case "pdf-split":
-		out = uniquePath(outDir, stem+"-pages.pdf")
-		var pages []string
-		for _, p := range strings.Split(arg, ",") {
-			if p = strings.TrimSpace(p); p != "" {
-				pages = append(pages, p)
-			}
-		}
-		if len(pages) == 0 {
-			return Item{}, errors.New("no pages given")
-		}
-		err = api.CollectFile(context.Background(), first, out, pages, nil)
-	case "video-compress":
-		out = uniquePath(outDir, stem+"-720p.mp4")
-		err = runFFmpeg(st.dir, "-i", first, "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264",
-			"-crf", "28", "-preset", "veryfast", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out)
-	case "audio-mp3":
-		out = uniquePath(outDir, stem+".mp3")
-		err = runFFmpeg(st.dir, "-i", first, "-vn", "-codec:a", "libmp3lame", "-q:a", "2", out)
-	default:
-		return Item{}, errors.New("unknown tool")
-	}
-	if err != nil {
-		if out != "" {
-			os.Remove(out)
-		}
-		return Item{}, err
-	}
-	fi, err := os.Stat(out)
+	outs, err := convertCore(st.dir, op, in, arg, outDir)
 	if err != nil {
 		return Item{}, err
 	}
-	it := sv.addFile(out, fi.Size(), from)
-	sv.markConv(it.ID)
-	return it, nil
+	var last Item
+	for _, o := range outs {
+		fi, err := os.Stat(o)
+		if err != nil {
+			continue
+		}
+		last = sv.addFile(o, fi.Size(), from)
+		sv.markConv(last.ID)
+	}
+	if last.ID == "" {
+		return Item{}, errors.New("nothing was produced")
+	}
+	return last, nil
 }
 
 func (sv *Server) markConv(id string) {
@@ -258,8 +179,19 @@ func imageTool(op, in, stem, arg, outDir string) (string, error) {
 		img = orient(img, jpegOrientation(raw))
 	}
 
+	var adv url.Values // img-adv: fmt, max, q, crop=x,y,w,h (fractions), tag
+	if op == "img-adv" {
+		adv, _ = url.ParseQuery(arg)
+	}
 	format := "jpg"
 	switch {
+	case op == "img-adv":
+		if format = adv.Get("fmt"); !inList(format, "jpg", "png", "webp", "bmp", "tiff") {
+			format = "jpg"
+			if extOf(in) == "png" {
+				format = "png"
+			}
+		}
 	case op == "img-resize" && extOf(in) == "png":
 		format = "png"
 	case strings.HasPrefix(op, "img-") && inList(op[4:], "png", "webp", "bmp", "tiff"):
@@ -267,6 +199,14 @@ func imageTool(op, in, stem, arg, outDir string) (string, error) {
 	}
 	quality := 88
 	switch op {
+	case "img-adv":
+		img = cropFrac(img, adv.Get("crop"))
+		if m, _ := strconv.Atoi(adv.Get("max")); m >= 16 {
+			img = fit(img, m)
+		}
+		if q, _ := strconv.Atoi(adv.Get("q")); q >= 1 && q <= 100 {
+			quality = q
+		}
 	case "img-resize":
 		n, _ := strconv.Atoi(arg)
 		if n < 16 || n > 20000 {
@@ -284,6 +224,14 @@ func imageTool(op, in, stem, arg, outDir string) (string, error) {
 		suffix = "-" + arg
 	case "img-compress":
 		suffix = "-small"
+	case "img-adv":
+		suffix = "-edit"
+		if adv.Get("crop") != "" {
+			suffix = "-crop"
+		}
+		if t := adv.Get("tag"); t != "" {
+			suffix = "-" + t
+		}
 	}
 	out := uniquePath(outDir, stem+suffix+ext)
 	f, err := os.Create(out)
@@ -304,6 +252,32 @@ func imageTool(op, in, stem, arg, outDir string) (string, error) {
 		err = jpeg.Encode(f, flatten(img), &jpeg.Options{Quality: quality})
 	}
 	return out, err
+}
+
+// cropFrac crops to "x,y,w,h" given as fractions (0–1) of the image; bad input leaves the image untouched.
+func cropFrac(img image.Image, spec string) image.Image {
+	p := strings.Split(spec, ",")
+	if len(p) != 4 {
+		return img
+	}
+	var v [4]float64
+	for i := range v {
+		f, err := strconv.ParseFloat(strings.TrimSpace(p[i]), 64)
+		if err != nil || f < 0 || f > 1 {
+			return img
+		}
+		v[i] = f
+	}
+	b := img.Bounds()
+	x0 := b.Min.X + int(v[0]*float64(b.Dx()))
+	y0 := b.Min.Y + int(v[1]*float64(b.Dy()))
+	r := image.Rect(x0, y0, x0+int(v[2]*float64(b.Dx())+.5), y0+int(v[3]*float64(b.Dy())+.5)).Intersect(b)
+	if r.Dx() < 1 || r.Dy() < 1 {
+		return img
+	}
+	dst := image.NewNRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
+	draw.Draw(dst, dst.Bounds(), img, r.Min, draw.Src)
+	return dst
 }
 
 // fit scales down so the longest side is at most max (never up).

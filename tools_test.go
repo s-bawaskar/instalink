@@ -9,8 +9,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"os"
-	"strings"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -154,5 +154,47 @@ func TestConvertExtras(t *testing.T) {
 	}
 	if _, err := imageToPDF(filepath.Join(dir, "i.bmp"), "ib", dir); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAdvancedImageAndPresets(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "big.png")
+	f, _ := os.Create(src)
+	png.Encode(f, image.NewRGBA(image.Rect(0, 0, 400, 200)))
+	f.Close()
+
+	// crop the right half, then cap the longest side
+	outs, err := convertCore(dir, "img-adv", []string{src}, "fmt=jpg&crop=0.5,0,0.5,1&max=100&q=60&tag=half", dir)
+	if err != nil || len(outs) != 1 || !strings.Contains(outs[0], "-half.jpg") {
+		t.Fatalf("img-adv: %v %v", err, outs)
+	}
+	fh, _ := os.Open(outs[0])
+	cfg, _, _ := image.DecodeConfig(fh)
+	fh.Close()
+	if cfg.Width != 100 || cfg.Height != 100 { // 200x200 crop -> max 100
+		t.Fatalf("got %dx%d, want 100x100", cfg.Width, cfg.Height)
+	}
+	// bad crop input is ignored, not fatal
+	if _, err := convertCore(dir, "img-adv", []string{src}, "crop=2,0,1,1", dir); err != nil {
+		t.Fatal(err)
+	}
+
+	ops := presetOps(src, true, []Preset{{Name: "Mine", Kind: "image", Fmt: "png", Max: 50}})
+	var mine *Op
+	for i := range ops {
+		if ops[i].Label == "Mine" {
+			mine = &ops[i]
+		}
+	}
+	if mine == nil || len(ops) != 5 { // 4 built-in image presets + 1 user
+		t.Fatalf("presets: %+v", ops)
+	}
+	o2, err := convertCore(dir, mine.Op, []string{src}, mine.Arg, dir)
+	if err != nil || !strings.HasSuffix(o2[0], "-mine.png") {
+		t.Fatalf("user preset: %v %v", err, o2)
+	}
+	if len(presetOps(filepath.Join(dir, "a.pdf"), true, nil)) != 0 {
+		t.Fatal("pdf should have no presets")
 	}
 }

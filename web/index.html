@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Instalink">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#5b5cf0">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/icon.png?s=180">
 <link rel="icon" href="/icon.png?s=64">
 <title>Instalink</title>
@@ -224,6 +224,37 @@ dialog#lb{background:transparent;box-shadow:none;width:auto;max-width:96vw;overf
 #unpaired .card{max-width:420px;text-align:center;padding:30px 24px}
 #unpaired .logo{width:60px;height:60px;border-radius:20px;margin:0 auto 14px}#unpaired .logo .i{width:30px;height:30px}
 
+/* crop */
+dialog#crop{width:min(640px,calc(100vw - 24px))}
+#cropB{padding:6px 20px 20px}
+.cwrap{overflow:hidden;padding:12px;margin:2px auto 8px;width:fit-content;max-width:100%;border-radius:18px;background:var(--s2)}
+.cstage{position:relative;line-height:0;width:fit-content;max-width:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.cstage img{max-width:100%;max-height:52dvh;display:block;pointer-events:none;-webkit-touch-callout:none}
+#cropBox{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move}
+#cropBox i{position:absolute;width:22px;height:22px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#cropBox i[data-h=nw]{left:-11px;top:-11px;cursor:nwse-resize}#cropBox i[data-h=ne]{right:-11px;top:-11px;cursor:nesw-resize}
+#cropBox i[data-h=sw]{left:-11px;bottom:-11px;cursor:nesw-resize}#cropBox i[data-h=se]{right:-11px;bottom:-11px;cursor:nwse-resize}
+#cropInfo{font-size:12.5px;color:var(--mut)}
+/* radial wheel */
+#wheel{position:fixed;inset:0;z-index:90;background:color-mix(in srgb,var(--bg) 55%,transparent);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);animation:fade .15s;touch-action:none}
+.wh{position:absolute;width:0;height:0}
+.wring{position:absolute;border-radius:50%;border:1.5px dashed color-mix(in srgb,var(--acc) 40%,transparent);animation:pop .3s both}
+.wc{position:absolute;left:-48px;top:-48px;width:96px;height:96px;border-radius:50%;background:var(--s1);box-shadow:var(--sh);display:grid;place-items:center;text-align:center;padding:10px;font-size:12px;font-weight:650;line-height:1.25;animation:pop .25s both;pointer-events:none}
+.wc small{display:block;color:var(--mut);font-weight:500;font-size:11px}
+.ws{position:absolute;left:0;top:0;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;display:grid;place-items:center;text-align:center;font-weight:800;font-size:12px;letter-spacing:.02em;color:var(--c,var(--acc));background:color-mix(in srgb,var(--c,var(--acc)) 14%,var(--s1));border:1.5px solid color-mix(in srgb,var(--c,var(--acc)) 35%,transparent);box-shadow:var(--sh);transform:translate(var(--dx),var(--dy));animation:wpop .34s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:var(--d);transition:transform .14s cubic-bezier(.3,1.6,.5,1),box-shadow .14s}
+.ws .i{width:20px;height:20px}.ws span{display:block;font-size:10px;font-weight:700;margin-top:-1px;max-width:50px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws.hot{transform:translate(var(--dx),var(--dy)) scale(1.22);box-shadow:0 10px 26px -8px var(--c,var(--acc));z-index:2}
+@keyframes wpop{from{transform:translate(0,0) scale(.2);opacity:0}}
+.it[data-file]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.it[data-file] a{-webkit-touch-callout:none}
+.it[data-file] .lead img{-webkit-touch-callout:none}
+.set2{margin-top:6px}
+.mini{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.mini input[type=text],.mini select{flex:1;min-width:110px;height:38px;padding:0 12px;border-radius:12px;background:var(--s2);border:1px solid transparent;font-size:14px}
+.mini input[type=number]{width:84px;height:38px;padding:0 10px;border-radius:12px;background:var(--s2);border:1px solid transparent;font-size:14px}
+.mini select{flex:0 1 auto}
+.li{display:flex;align-items:center;gap:10px;padding:8px 0}.li+.li{border-top:1px solid var(--line)}
+.li>div{flex:1;min-width:0}.li b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .chip.pre{display:inline-flex;align-items:center;gap:6px}.job .chip.pre .i{width:14px;height:14px;color:var(--acc)}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}}
@@ -262,6 +293,7 @@ dialog#lb{background:transparent;box-shadow:none;width:auto;max-width:96vw;overf
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-2.93 1.41-1.41m11.32-11.32 1.41-1.41M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></symbol>
+<symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
 </defs></svg>
 
@@ -269,6 +301,13 @@ dialog#lb{background:transparent;box-shadow:none;width:auto;max-width:96vw;overf
   <div class="logo"><svg class="i"><use href="#i-link"/></svg></div>
   <h2 style="margin:0 0 6px">Not paired yet</h2>
   <p>Open Instalink on your PC (<b>http://localhost:8765</b>), go to <b>Devices</b>, and scan the QR code with your phone camera.</p>
+</div></div>
+
+<div id="offline" class="hide" style="min-height:100dvh;display:grid;place-items:center;padding:24px"><div class="card" style="max-width:420px;text-align:center;padding:30px 24px">
+  <div class="logo" style="width:60px;height:60px;border-radius:20px;margin:0 auto 14px;background:var(--s3);box-shadow:none;color:var(--mut)"><svg class="i" style="width:30px;height:30px"><use href="#i-laptop"/></svg></div>
+  <h2 style="margin:0 0 6px">Can't reach your PC</h2>
+  <p>Make sure it's on, Instalink is running, and your phone is on the same Wi-Fi. Trying again automatically…</p>
+  <button class="btn" style="margin-top:14px" onclick="init()">Try now</button>
 </div></div>
 
 <div id="app" class="shell hide">
@@ -355,7 +394,17 @@ dialog#lb{background:transparent;box-shadow:none;width:auto;max-width:96vw;overf
    <div class="srow"><div><b>Received files folder</b><input type="text" id="sFiles" style="margin-top:6px"></div><button class="icon-btn" id="oFiles" aria-label="Open folder"><svg class="i"><use href="#i-folder"/></svg></button></div>
    <div class="srow"><div><b>Send folder</b><small>Drop files here and they go to your phone</small><input type="text" id="sWatch" style="margin-top:6px"></div><button class="icon-btn" id="oWatch" aria-label="Open folder"><svg class="i"><use href="#i-folder"/></svg></button></div>
    <div class="srow"><div><b>FFmpeg</b><small id="ffst"></small></div><button class="btn sm hide" id="ffinst">Install (~100 MB)</button></div>
+   <div class="srow"><div><b>Explorer right-click menu &amp; Send to</b><small>Right-click any file → <i>Convert with Instalink</i> or <i>Send to phone</i> (Windows 11: under “Show more options”)</small></div><label class="sw"><input type="checkbox" id="sShell"><span></span></label></div>
    <p>Shortcuts: <b>Ctrl+Alt+N</b> quick note · <b>Ctrl+Alt+C</b> send clipboard to phone</p>
+  </div>
+  <div class="card hide" id="autobox"><h3>Presets</h3><p>One-tap recipes in every Convert menu. Built in: chat, Instagram, thumbnail, best-quality JPG, and two video sizes.</p>
+   <div id="plist"></div>
+   <div class="mini"><input type="text" id="pName" placeholder="Name, e.g. Email size"><select id="pKind"><option value="image">Image</option><option value="video">Video</option></select><select id="pFmt"><option>jpg</option><option>png</option><option>webp</option></select></div>
+   <div class="mini"><input type="number" id="pMax" placeholder="Max px" min="16" aria-label="Longest side in pixels"><input type="number" id="pQ" placeholder="Quality" min="1" max="100" aria-label="Quality"><small style="color:var(--mut);flex:1;min-width:140px" id="pHint">Image: longest side in px, JPEG quality 1–100</small><button class="btn sm" id="pAdd">Add preset</button></div>
+   <h3 style="margin-top:22px">Auto-convert folders</h3><p>Drop a file in a folder and it's converted for you. Results go to <b>Converted</b>, originals to <b>Done</b>.</p>
+   <div id="rlist"></div>
+   <div class="mini"><select id="rAct" style="min-width:180px"></select><input type="text" id="rFolder" placeholder="Folder (leave empty to create one)"></div>
+   <div class="mini"><label class="row" style="gap:8px;flex:1;font-size:14px"><span class="sw"><input type="checkbox" id="rSend"><span></span></span>Also send results to my phone</label><button class="btn sm" id="rAdd">Add folder</button></div>
   </div>
   <div class="card"><h3>iPhone shortcuts</h3>
    <div id="scLocal" class="hide"><p>These links hold your phone's personal token, so open Instalink <b>on the iPhone</b> → Devices to copy them.</p></div>
@@ -371,11 +420,16 @@ dialog#lb{background:transparent;box-shadow:none;width:auto;max-width:96vw;overf
 </main>
 </div>
 
+<div id="wheel" class="hide"></div>
 <div id="mergebar" class="hide"><span id="mergeN"></span><button class="btn sm" id="merge"><svg class="i" style="width:16px;height:16px"><use href="#i-layers"/></svg>Merge</button><button class="icon-btn" id="mergeX" aria-label="Clear"><svg class="i"><use href="#i-x"/></svg></button></div>
 <div id="tray"></div>
 <div id="toast"><svg class="i"><use href="#i-check"/></svg><span></span></div>
 <div id="ov"><div><svg class="i"><use href="#i-upload"/></svg><b id="ovT">Drop to send</b><span id="ovS">Files go straight to your other device</span></div></div>
 <dialog id="sheet"><div class="shh"><b id="sheetT"></b><button class="icon-btn" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div><div id="sheetB"></div></dialog>
+<dialog id="crop"><div class="shh"><b>Crop image</b><button class="icon-btn" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div><div id="cropB">
+ <div class="cwrap"><div class="cstage" id="cropStage"><img id="cropImg" alt=""><div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div>
+ <div class="row" style="flex-wrap:wrap;gap:10px"><div class="seg" id="cropAsp"><button data-ar="0" class="on">Free</button><button data-ar="1">1:1</button><button data-ar="1.3333">4:3</button><button data-ar="1.5">3:2</button><button data-ar="1.7778">16:9</button></div><span class="sp"></span><span id="cropInfo"></span><button class="btn" id="cropGo"><svg class="i" style="width:16px;height:16px"><use href="#i-crop"/></svg>Crop &amp; save</button></div>
+</div></dialog>
 <dialog id="lb"><img id="lbImg" alt=""><div class="row"><a class="btn sec sm" id="lbDl" download><svg class="i" style="width:16px;height:16px"><use href="#i-download"/></svg>Download</a><button class="btn sec sm" id="lbCp"><svg class="i" style="width:16px;height:16px"><use href="#i-copy"/></svg>Copy</button><button class="btn sec sm" data-close>Close</button></div></dialog>
 
 <script>
@@ -383,8 +437,13 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let token=null,device='',filter='all',query='',isLocal=false,ffmpeg=false,tab='inbox',unread=0,items=[],notes=[],cur=null,dirty=false,timer=null;
 const picked=new Set(),busySet=new Set(),seen=new Set();let firstPaint=true;
 const ICON=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
-const H=location.hash.match(/token=(\w+)/);if(H){try{localStorage.setItem('it',H[1])}catch{}history.replaceState(null,'',location.pathname)}
-try{token=localStorage.getItem('it')}catch{}
+// The login token comes from the URL (?t=… — set by pairing and baked into the home-screen icon) or storage.
+// iOS gives a home-screen app its own empty storage, so the URL is the source of truth and storage the backup.
+{const m=location.search.match(/[?&]t=(\w+)/)||location.hash.match(/token=(\w+)/);
+  if(m){token=m[1];try{localStorage.setItem('it',token)}catch{}}else{try{token=localStorage.getItem('it')}catch{}}
+  // keep the token in the address so "Add to Home Screen" from here captures a self-logging-in link
+  if(token&&!m){history.replaceState(null,'','/?t='+token)}else if(m&&location.hash)history.replaceState(null,'','/?t='+token);
+  if(token){const mf=document.querySelector('link[rel=manifest]');if(mf)mf.href='/manifest.json?t='+token}}
 const api=(p,o={})=>fetch(p,{...o,headers:{...(o.headers||{}),...(token?{'X-Token':token}:{})}});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ago=t=>{const s=(Date.now()-t)/1e3;return s<45?'now':s<3600?Math.max(1,Math.floor(s/60))+'m':s<86400?Math.floor(s/3600)+'h':new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
@@ -428,17 +487,20 @@ $$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d||e.targe
 
 // ---- init / live ----
 async function init(){
-  let r;try{r=await api('/api/me')}catch{r={ok:false}}
+  let r;try{r=await api('/api/me')}catch{r=null}
+  if(!r){ // PC asleep, Instalink not running, off Wi-Fi, or the PC's address changed — say so and keep trying
+    $('#offline').classList.remove('hide');$('#unpaired').classList.add('hide');$('#app').classList.add('hide');clearTimeout(window._retry);window._retry=setTimeout(init,4000);return}
+  $('#offline').classList.add('hide');
   if(!r.ok){$('#unpaired').classList.remove('hide');return}
   const me=await r.json();isLocal=me.local;device=me.device;ffmpeg=me.ffmpeg;
   $('#who').textContent=me.device;$('#app').classList.remove('hide');
   $('#scLocal').classList.toggle('hide',!isLocal);$('#scPhone').classList.toggle('hide',isLocal);
-  if(isLocal){$('#pairbox').classList.remove('hide');$('#setbox').classList.remove('hide');newQR();loadSettings()}
+  if(isLocal){$('#pairbox').classList.remove('hide');$('#setbox').classList.remove('hide');$('#autobox').classList.remove('hide');newQR();loadSettings();loadAuto();api('/api/shell').then(r=>r.json()).then(j=>$('#sShell').checked=j.on).catch(()=>{})}
   renderDevices(me.devices);
   const base=location.origin,t=token||'<phone token>';
   $('#scLink').textContent=`${base}/api/send?t=${t}`;$('#scClip').textContent=`${base}/api/clipboard?t=${t}`;$('#scFile').textContent=`${base}/api/upload?t=${t}&name=<filename>`;
   [items,notes]=await Promise.all([api('/api/items').then(r=>r.json()),api('/api/notes').then(r=>r.json())]);
-  renderItems();renderNotes();live();
+  renderItems();renderNotes();live();fetchStage();
   try{const t0=localStorage.getItem('tab');if(t0&&t0!=='inbox')go(t0)}catch{}
   if(location.hash==='#quicknote'){history.replaceState(null,'',location.pathname);go('notes');await $('#newnote').onclick();$('#ntitle').value='';$('#nbody').focus()}
 }
@@ -460,7 +522,9 @@ function live(){
     else if(m.type==='note'){const i=notes.findIndex(n=>n.id===m.data.id);if(i<0)notes.unshift(m.data);else notes[i]=m.data;
       if(cur&&cur.id===m.data.id&&!dirty){cur=m.data;$('#ntitle').value=cur.title;$('#nbody').value=cur.body}
       notes.sort((a,b)=>b.updated-a.updated);renderNotes()}
-    else if(m.type==='notedel'){notes=notes.filter(n=>n.id!==m.data);if(cur&&cur.id===m.data)closeNote();renderNotes()}};
+    else if(m.type==='notedel'){notes=notes.filter(n=>n.id!==m.data);if(cur&&cur.id===m.data)closeNote();renderNotes()}
+    else if(m.type==='stage')fetchStage();
+    else if(m.type==='toast')toast(m.data)};
 }
 function badge(){const b=$('#unread');b.textContent=unread>99?'99+':unread;b.classList.toggle('hide',!unread)}
 
@@ -485,6 +549,7 @@ function renderItems(){
     const d=dayLabel(i.time);if(d!==last){html+=`<div class="day">${esc(d)}</div>`;last=d}
     const isNew=!seen.has(i.id);seen.add(i.id);
     const cls=['it',isNew?'in':'',picked.has(i.id)?'picked':'',busySet.has(i.id)?'busy':''].join(' ');
+    const fileAttr=i.kind==='file'?' data-file':'';
     const dly=firstPaint?` style="--d:${Math.min(k++,10)*35}ms"`:'';
     const who=i.from===device?'This device':i.from==='laptop'?'PC':i.from;
     const meta=`${ICON(i.from==='laptop'?'laptop':'phone')}${esc(who)} · <span title="${new Date(i.time).toLocaleString()}">${ago(i.time)}</span>`;
@@ -501,7 +566,7 @@ function renderItems(){
     else{lead=`<div class="lead kt text">${ICON('type')}</div>`;
       body=`<div class="ti tx" data-a="expand">${esc(i.text)}</div><div class="sub">${meta}</div>`;
       acts=`<button class="icon-btn" data-a="copy" title="Copy">${ICON('copy')}</button>`}
-    html+=`<div class="${cls}" data-id="${i.id}"${dly}>${lead}<div style="min-width:0">${body}</div><div class="ac">${acts}<button class="icon-btn d" data-a="del" title="Remove">${ICON('trash')}</button></div></div>`;
+    html+=`<div class="${cls}" data-id="${i.id}"${fileAttr}${dly}>${lead}<div style="min-width:0">${body}</div><div class="ac">${acts}<button class="icon-btn d" data-a="del" title="Remove">${ICON('trash')}</button></div></div>`;
   }
   $('#items').innerHTML=html||`<div class="empty"><div class="big">${ICON(items.length?'search':'inbox')}</div><b>${items.length?'No matches':'Nothing here yet'}</b><span>${items.length?'Try a different filter or search.':'Paste something above, or send a file from your other device.'}</span></div>`;
   firstPaint=false;renderRecent();clipBar();mergeBar();
@@ -522,22 +587,97 @@ $('#merge').onclick=async()=>{const ids=[...picked];await runTool('pdf-merge',id
 $('#mergeX').onclick=()=>{picked.clear();renderItems()};
 function openLightbox(it){$('#lbImg').src=fileUrl(it);$('#lbDl').href=fileUrl(it);$('#lbDl').download=it.name;$('#lbCp').onclick=()=>copyItem(it);$('#lb').showModal()}
 
-// convert sheet for an inbox file
-let sheetOps=[],sheetId='';
-function opTile(o,k){const c=colorOf(o.arg);return `<button class="tile" data-op="${k}" style="--c:${c};--d:${k*25}ms">${esc(o.label)}${o.needs?' ⚠':''}</button>`}
+// convert menu for an inbox file (sheet), shared op execution, crop
+const fetchOps=id=>api('/api/tools/ops?id='+id).then(r=>r.json());
+const withCrop=(ops,name)=>isImg(name)?[...ops,{op:'crop',label:'Crop',kind:'tool'}]:ops;
+let sheetOps=[],sheetId='',sheetName='';
+const opTile=(o,k)=>`<button class="tile" data-op="${k}" style="--c:${colorOf(o.arg)};--d:${k*25}ms">${esc(o.label)}${o.needs?' ⚠':''}</button>`;
+function opsSections(ops){
+  const idx=ops.map((o,k)=>[o,k]),fm=idx.filter(([o])=>o.kind==='fmt'),pr=idx.filter(([o])=>o.kind==='preset'),ot=idx.filter(([o])=>o.kind!=='fmt'&&o.kind!=='preset');
+  const row=([o,k])=>`<button data-op="${k}">${ICON(o.op==='crop'?'crop':'sparkle')}${esc(o.label)}${o.prompt?'…':''}${o.needs?' (needs FFmpeg)':''}</button>`;
+  return (fm.length?`<div class="lbl" style="margin-top:6px">Convert to</div><div class="tiles" style="margin-top:0">${fm.map(([o,k])=>opTile(o,k)).join('')}</div>`:'')
+    +(pr.length?`<div class="lbl">Presets</div><div class="lst">${pr.map(row).join('')}</div>`:'')
+    +(ot.length?`<div class="lbl">Tools</div><div class="lst">${ot.map(row).join('')}</div>`:'')}
 async function openConvert(id){
-  const it=items.find(i=>i.id===id);if(!it)return;sheetId=id;openSheet('Convert '+it.name,'<div class="empty" style="padding:20px">Loading…</div>');
-  const ops=await (await api('/api/tools/ops?id='+id)).json();sheetOps=ops;
-  if(!ops.length){$('#sheetB').innerHTML='<div class="empty" style="padding:20px"><b>Nothing to convert</b><span>No conversions for this file type.</span></div>';return}
-  const fm=ops.map((o,k)=>[o,k]).filter(([o])=>o.kind==='fmt'),ot=ops.map((o,k)=>[o,k]).filter(([o])=>o.kind!=='fmt');
-  $('#sheetB').innerHTML=(fm.length?`<div class="lbl" style="margin-top:6px">Convert to</div><div class="tiles" style="margin-top:0">${fm.map(([o,k])=>opTile(o,k)).join('')}</div>`:'')
-    +(ot.length?`<div class="lbl">Tools</div><div class="lst">${ot.map(([o,k])=>`<button data-op="${k}">${ICON('sparkle')}${esc(o.label)}${o.needs?' (needs FFmpeg)':''}</button>`).join('')}</div>`:'')}
-$('#sheetB').addEventListener('click',async e=>{
-  const b=e.target.closest('[data-op]');if(b){const o=sheetOps[b.dataset.op];if(!o)return;
-    if(o.needs){toast('Install FFmpeg first (Devices tab on the PC)','err');return}
-    if(o.prompt){$('#sheetB').innerHTML=`<div class="lbl" style="margin-top:6px">${esc(o.label.replace('…',''))}</div><p style="margin:0 0 10px;color:var(--mut)">${esc(o.prompt)}</p><input type="text" id="argIn" value="${esc(o.arg||'')}"><div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" id="argGo">Run</button></div>`;
-      const inp=$('#argIn');inp.focus();inp.select();const go=()=>{const v=inp.value;sheet.close();runTool(o.op,sheetId,v,{busy:[sheetId]})};$('#argGo').onclick=go;inp.onkeydown=ev=>{if(ev.key==='Enter')go()};return}
-    sheet.close();runTool(o.op,sheetId,o.arg||'',{busy:[sheetId]})}});
+  const it=items.find(i=>i.id===id);if(!it)return;sheetId=id;sheetName=it.name;
+  openSheet('Convert '+it.name,'<div class="empty" style="padding:20px">Loading…</div>');
+  const ops=withCrop(await fetchOps(id),it.name);sheetOps=ops;
+  $('#sheetB').innerHTML=ops.length?opsSections(ops):'<div class="empty" style="padding:20px"><b>Nothing to convert</b><span>No conversions for this file type.</span></div>'}
+// run one chosen op on one inbox file (used by the sheet and the wheel)
+async function chooseOp(o,id){
+  if(o.needs){toast('Install FFmpeg first (Devices tab on the PC)','err');return}
+  if(o.op==='crop'){sheet.close();openCrop(id);return}
+  let arg=o.arg||'';
+  if(o.prompt){const v=await askArg(o);if(v===null)return;arg=v}else sheet.close();
+  await runTool(o.op,id,arg,{busy:[id]})}
+$('#sheetB').addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(b){const o=sheetOps[b.dataset.op];if(o)chooseOp(o,sheetId)}});
+
+// crop dialog: drag to draw/move, corners to resize, optional aspect lock; sends fractions to the server
+let crop={id:'',x:.1,y:.1,w:.8,h:.8,ar:0,nw:1,nh:1},cdrag=null;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function cropDraw(){const b=$('#cropBox');b.style.left=crop.x*100+'%';b.style.top=crop.y*100+'%';b.style.width=crop.w*100+'%';b.style.height=crop.h*100+'%';
+  $('#cropInfo').textContent=`${Math.round(crop.w*crop.nw)} × ${Math.round(crop.h*crop.nh)} px`}
+function cropAspect(ar){crop.ar=ar;if(ar){const k=ar*crop.nh/crop.nw;let w=crop.w,h=w/k;if(h>1-crop.y||h>1){h=Math.min(1-crop.y,1);w=h*k}if(w>1-crop.x){w=1-crop.x;h=w/k}crop.w=w;crop.h=h}cropDraw()}
+function openCrop(id){
+  crop={id,x:.1,y:.1,w:.8,h:.8,ar:0,nw:1,nh:1};const img=$('#cropImg');
+  $$('#cropAsp button').forEach(b=>b.classList.toggle('on',b.dataset.ar==='0'));
+  img.onload=()=>{crop.nw=img.naturalWidth;crop.nh=img.naturalHeight;cropDraw()};img.src=fileUrl({id});
+  if(!$('#crop').open)$('#crop').showModal();cropDraw()}
+$('#cropAsp').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#cropAsp button').forEach(x=>x.classList.toggle('on',x===b));cropAspect(+b.dataset.ar)};
+{const st=$('#cropStage'),pt=e=>{const r=st.getBoundingClientRect();return[clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)]};
+  st.onpointerdown=e=>{const [px,py]=pt(e),h=e.target.dataset.h;
+    if(h)cdrag={m:'resize',h,o:{...crop}};else if(e.target.id==='cropBox')cdrag={m:'move',sx:px,sy:py,o:{...crop}};else{cdrag={m:'new',sx:px,sy:py};crop.x=px;crop.y=py;crop.w=crop.h=0}
+    st.setPointerCapture(e.pointerId);e.preventDefault()};
+  st.onpointermove=e=>{if(!cdrag)return;const [px,py]=pt(e);
+    if(cdrag.m==='move'){crop.x=clamp(cdrag.o.x+px-cdrag.sx,0,1-crop.w);crop.y=clamp(cdrag.o.y+py-cdrag.sy,0,1-crop.h)}
+    else{let ax,ay;if(cdrag.m==='new'){ax=cdrag.sx;ay=cdrag.sy}else{const o=cdrag.o;ax=cdrag.h.includes('w')?o.x+o.w:o.x;ay=cdrag.h.includes('n')?o.y+o.h:o.y}
+      let w=Math.abs(px-ax),h=Math.abs(py-ay);
+      if(crop.ar){const k=crop.ar*crop.nh/crop.nw;if(w/k>h)h=w/k;else w=h*k}
+      let x=px<ax?ax-w:ax,y=py<ay?ay-h:ay;x=Math.max(0,x);y=Math.max(0,y);w=Math.min(w,1-x);h=Math.min(h,1-y);Object.assign(crop,{x,y,w,h})}
+    cropDraw()};
+  st.onpointerup=st.onpointercancel=()=>{cdrag=null}}
+$('#cropGo').onclick=()=>{if(crop.w<.02||crop.h<.02){toast('Draw a crop area first','err');return}
+  const c=[crop.x,crop.y,crop.w,crop.h].map(v=>v.toFixed(4)).join(',');$('#crop').close();runTool('img-adv',crop.id,'crop='+c,{busy:[crop.id]})};
+
+// radial wheel: Ctrl+press & slide (mouse), right-click, or long-press (touch) on a file
+let wheel=null,blockClick=false; // the click that follows a hold-and-slide release must not open the card's own action
+addEventListener('pointerup',()=>{if(blockClick)setTimeout(()=>blockClick=false,350)},true);
+$('#items').addEventListener('click',e=>{if(blockClick){e.stopPropagation();e.preventDefault()}},true);
+const wheelLabel=o=>o.kind==='fmt'?o.label:o.op==='crop'?'Crop':o.kind==='preset'?o.label.split(/[ (/]/)[0]:o.label.replace('…','').split(' ')[0];
+async function openWheel(it,x,y,mode){
+  closeWheel();const token0=wheel={};
+  const ops=withCrop(await fetchOps(it.id),it.name);if(wheel!==token0||!ops.length){if(wheel===token0)wheel=null;if(!ops.length)toast('Nothing to convert for this file');return}
+  const fm=ops.filter(o=>o.kind==='fmt'),pr=ops.filter(o=>o.kind==='preset'),ot=ops.filter(o=>o.kind!=='fmt'&&o.kind!=='preset');
+  const tools=[...ot.filter(o=>o.op==='crop'),...ot.filter(o=>o.op!=='crop')];
+  let slots=[...fm.slice(0,5),...pr.slice(0,2),...tools.slice(0,3)];
+  const more=ops.length>slots.length;if(more)slots.push({op:'more',label:'More',kind:'tool'});
+  const n=slots.length,R=n>9?134:n>7?120:106,m=R+42,cx=clamp(x,Math.min(m,innerWidth/2),Math.max(innerWidth-m,innerWidth/2)),cy=clamp(y,Math.min(m,innerHeight/2),Math.max(innerHeight-m,innerHeight/2));
+  const el=$('#wheel');el.classList.remove('hide');
+  el.innerHTML=`<div class="wh" style="left:${cx}px;top:${cy}px"><div class="wring" style="left:${-R}px;top:${-R}px;width:${2*R}px;height:${2*R}px"></div><div class="wc"><div>${esc(it.name.length>18?it.name.slice(0,15)+'…':it.name)}<small id="wcs">${mode==='hold'?'slide, then release':'tap an option'}</small></div></div>${slots.map((o,i)=>{
+    const a=-Math.PI/2+i*2*Math.PI/n,dx=Math.round(Math.cos(a)*R),dy=Math.round(Math.sin(a)*R);
+    const inner=o.kind==='fmt'?esc(o.label):`${ICON(o.op==='crop'?'crop':o.op==='more'?'plus':'sparkle')}<span>${esc(o.op==='more'?'More':wheelLabel(o))}</span>`;
+    return `<button class="ws" data-i="${i}" title="${esc(o.label)}" style="--dx:${dx}px;--dy:${dy}px;--d:${i*22}ms;--c:${o.kind==='fmt'?colorOf(o.arg):o.op==='more'?'#64748b':'#7c83ff'}">${inner}</button>`}).join('')}</div>`;
+  wheel={slots,it,cx,cy,mode,hot:-1,live:true};blockClick=true;
+  if(navigator.vibrate)try{navigator.vibrate(8)}catch{}}
+function closeWheel(){wheel=null;const el=$('#wheel');el.classList.add('hide');el.innerHTML=''}
+function wheelHot(i){if(!wheel||wheel.hot===i)return;wheel.hot=i;$$('#wheel .ws').forEach((b,k)=>b.classList.toggle('hot',k===i));
+  const s=$('#wcs');if(s&&wheel.slots)s.textContent=i<0?(wheel.mode==='hold'?'slide, then release':'tap an option'):(wheel.slots[i].kind==='fmt'?'Convert to '+wheel.slots[i].label:wheel.slots[i].label)}
+function wheelPick(i){const w=wheel;if(!w||!w.slots)return;const o=w.slots[i];closeWheel();if(!o)return;
+  if(o.op==='more'){openConvert(w.it.id);return}chooseOp(o,w.it.id)}
+addEventListener('pointermove',e=>{if(!wheel||!wheel.slots||wheel.mode!=='hold')return;const dx=e.clientX-wheel.cx,dy=e.clientY-wheel.cy;
+  if(Math.hypot(dx,dy)<34){wheelHot(-1);return}
+  let a=Math.atan2(dy,dx)+Math.PI/2;if(a<0)a+=2*Math.PI;const n=wheel.slots.length;wheelHot(Math.round(a/(2*Math.PI/n))%n)});
+addEventListener('pointerup',()=>{if(!wheel||!wheel.slots||wheel.mode!=='hold')return;if(wheel.hot>=0)wheelPick(wheel.hot);else wheel.mode='tap'});
+$('#wheel').addEventListener('click',e=>{if(!wheel)return;const b=e.target.closest('.ws');if(b)wheelPick(+b.dataset.i);else if(wheel.mode==='tap')closeWheel()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&wheel)closeWheel()});
+{let lp=null;const fileCard=e=>{const c=e.target.closest('.it[data-file]');return c&&!e.target.closest('button,input,.ac')?items.find(i=>i.id===c.dataset.id):null};
+  $('#items').addEventListener('pointerdown',e=>{const it=fileCard(e);if(!it)return;const x=e.clientX,y=e.clientY;
+    if(e.pointerType==='mouse'){if(e.ctrlKey&&e.button===0){e.preventDefault();openWheel(it,x,y,'hold')}return}
+    lp={t:setTimeout(()=>{lp=null;openWheel(it,x,y,'tap')},480),x,y}});
+  addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}},{passive:true});
+  ['pointerup','pointercancel'].forEach(v=>addEventListener(v,()=>{if(lp){clearTimeout(lp.t);lp=null}}));
+  $('#items').addEventListener('contextmenu',e=>{const c=e.target.closest('.it[data-file]');if(!c)return;e.preventDefault();const it=items.find(i=>i.id===c.dataset.id);if(it&&e.pointerType!=='touch'&&e.button!==undefined)openWheel(it,e.clientX,e.clientY,'tap')})}
+
 async function runTool(op,ids,arg,{quiet,busy=[]}={}){
   busy.forEach(b=>busySet.add(b));if(busy.length)renderItems();
   let it=null;
@@ -630,17 +770,27 @@ function clipBar(){
   bar.dataset.t=it.time;bar.dataset.txt=it.text;$('#cbt').textContent=it.text.slice(0,90)}
 
 // ---- convert tab ----
+function newJob(list,msg){
+  const job=document.createElement('div');job.className='card job';const one=list.length===1;
+  job.innerHTML=`<div class="hd">${one?fileTile(list[0].name,42):`<div class="ftile" style="--c:#6366f1;width:42px;height:42px">${list.length}</div>`}<b>${one?esc(list[0].name):list.length+' files'}</b></div><div class="st">${esc(msg)}</div><div class="pg"><i></i></div><div class="tiles"></div><div class="chips"></div><div class="res"></div>`;
+  $('#jobs').prepend(job);return {job,st:job.querySelector('.st'),pg:job.querySelector('.pg')}}
 async function convertBatch(files){
   if(!files.length)return;
-  const job=document.createElement('div');job.className='card job';
-  job.innerHTML=`<div class="hd">${files.length>1?`<div class="ftile" style="--c:#6366f1;width:42px;height:42px">${files.length}</div>`:fileTile(files[0].name,42)}<b>${files.length>1?files.length+' files':esc(files[0].name)}</b></div><div class="st">Uploading…</div><div class="pg"><i></i></div><div class="tiles"></div><div class="chips"></div><div class="res"></div>`;
-  $('#jobs').prepend(job);const st=job.querySelector('.st'),pg=job.querySelector('.pg'),tl=job.querySelector('.tiles'),box=job.querySelector('.chips'),res=job.querySelector('.res');
+  const ui=newJob(files,'Uploading…');
   const its=(await Promise.all(files.map(f=>upload(f)))).filter(Boolean);
-  pg.remove();
-  if(!its.length){st.textContent='Upload failed';return}
-  const lists=await Promise.all(its.map(async i=>await (await api('/api/tools/ops?id='+i.id)).json()));
+  ui.pg.remove();
+  if(!its.length){ui.st.textContent='Upload failed';return}
+  convertIts(its,ui)}
+// files handed over from Explorer (right-click → Convert with Instalink)
+async function fetchStage(){
+  if(!isLocal)return;let s;try{s=await (await api('/api/stage')).json()}catch{return}
+  if(!s.length)return;go('convert');const ui=newJob(s,'Loading…');ui.pg.remove();convertIts(s,ui)}
+async function convertIts(its,{job,st}){
+  const tl=job.querySelector('.tiles'),box=job.querySelector('.chips'),res=job.querySelector('.res');
+  const lists=await Promise.all(its.map(i=>fetchOps(i.id)));
   const key=o=>o.op+'|'+(o.arg||'');
-  const ops=lists[0].filter(o=>lists.every(l=>l.some(x=>key(x)===key(o))));
+  let ops=lists[0].filter(o=>lists.every(l=>l.some(x=>key(x)===key(o))));
+  if(its.length===1)ops=withCrop(ops,its[0].name);
   if(!ops.length){st.textContent='No conversions in common for these files.';return}
   st.textContent=its.length>1?`Convert all ${its.length} files to…`:'Convert to…';
   const done=[];
@@ -649,10 +799,12 @@ async function convertBatch(files){
     res.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>copyItem(items.find(i=>i.id===b.dataset.rc)||done.find(i=>i.id===b.dataset.rc)));
     const zb=res.querySelector('#zipall');if(zb)zb.onclick=async()=>{const z=await runTool('conv',done.map(r=>r.id).join(','),'zip',{quiet:true});if(z){const a=document.createElement('a');a.href=fileUrl(z);a.download=z.name;a.click()}}};
   ops.forEach((o,k)=>{const b=document.createElement('button');
-    if(o.kind==='fmt'){b.className='tile';b.style.setProperty('--c',colorOf(o.arg));b.style.setProperty('--d',k*25+'ms')}else b.className='chip';
-    b.textContent=o.label+(o.needs?' ⚠':'');b.title=o.needs?'Needs FFmpeg':'';
+    if(o.kind==='fmt'){b.className='tile';b.style.setProperty('--c',colorOf(o.arg));b.style.setProperty('--d',k*25+'ms');b.textContent=o.label+(o.needs?' ⚠':'')}
+    else{b.className='chip'+(o.kind==='preset'||o.op==='crop'?' pre':'');b.innerHTML=(o.kind==='preset'?ICON('sparkle'):o.op==='crop'?ICON('crop'):'')+esc(o.label)+(o.needs?' ⚠':'')}
+    b.title=o.needs?'Needs FFmpeg':'';
     b.onclick=async()=>{
       if(o.needs){toast('Install FFmpeg first (Devices tab on the PC)','err');return}
+      if(o.op==='crop'){openCrop(its[0].id);return}
       let arg=o.arg||'';if(o.prompt){const v=await askArg(o);if(v===null)return;arg=v}
       job.querySelectorAll('button').forEach(x=>x.disabled=true);
       const multi=o.arg==='zip'&&its.length>1?[its.map(i=>i.id).join(',')]:its.map(i=>i.id);
@@ -710,6 +862,34 @@ async function loadSettings(){
   const s=await (await api('/api/settings')).json();
   $('#sFiles').value=s.filesDir;$('#sWatch').value=s.watchDir;$('#sOpen').checked=s.autoOpen;$('#sClip').checked=s.clipSync;$('#sJpg').checked=s.autoJpg;
   $('#ffst').textContent=ffmpeg?'Installed ✓ — video & audio tools enabled':'Not installed — needed for video & audio tools';$('#ffinst').classList.toggle('hide',ffmpeg)}
+const RULE_ACTIONS=[['conv|jpg','Images → JPG'],['conv|png','Images → PNG'],['conv|webp','Images → WebP'],['conv|pdf','Images → PDF'],['img-compress|','Compress images'],['pdf-compress|','Compress PDFs'],['conv|mp4','Video → MP4 (FFmpeg)'],['conv|mp3','Audio/video → MP3 (FFmpeg)']];
+let presetActs=[];
+async function loadAuto(){
+  const s=await (await api('/api/settings')).json();
+  try{presetActs=await (await api('/api/presets')).json()}catch{presetActs=[]}
+  const acts=[...RULE_ACTIONS,...presetActs.map(p=>[p.key,'Preset: '+p.label])];
+  const cur=$('#rAct').value;$('#rAct').innerHTML=acts.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('');if(cur)$('#rAct').value=cur;
+  const custom=s.presets||[];
+  $('#plist').innerHTML=custom.length?custom.map((p,i)=>`<div class="li"><div><b>${esc(p.name)}</b><small>${p.kind==='video'?`Video · max ${p.max}p · CRF ${p.quality}`:`Image · ${esc(p.fmt)}${p.max?' · max '+p.max+'px':''}${p.quality?' · quality '+p.quality:''}`}</small></div><button class="icon-btn d" data-pdel="${i}" aria-label="Delete">${ICON('trash')}</button></div>`).join(''):'<p style="margin-top:8px">No custom presets yet.</p>';
+  const label=k=>(acts.find(a=>a[0]===k)||[k,k])[1];
+  const rules=s.rules||[];
+  $('#rlist').innerHTML=rules.length?rules.map((r,i)=>`<div class="li"><label class="sw"><input type="checkbox" data-ron="${i}" ${r.on?'checked':''}><span></span></label><div><b>${esc(label(r.action))}${r.sendPhone?' → phone':''}</b><small>${esc(r.folder)}</small></div><button class="icon-btn" data-ropen="${i}" aria-label="Open folder">${ICON('folder')}</button><button class="icon-btn d" data-rdel="${i}" aria-label="Remove">${ICON('trash')}</button></div>`).join(''):'<p style="margin-top:8px">No auto-convert folders yet.</p>';
+  window._s=s}
+async function patchSettings(o){await api('/api/settings',{method:'POST',body:JSON.stringify(o)});await loadAuto()}
+$('#pKind').onchange=()=>{const v=$('#pKind').value==='video';$('#pFmt').classList.toggle('hide',v);$('#pMax').placeholder=v?'Max height':'Max px';$('#pQ').placeholder=v?'CRF 18–40':'Quality';$('#pHint').textContent=v?'Video: max height in px, CRF (lower = better quality, bigger file)':'Image: longest side in px, JPEG quality 1–100'};
+$('#pAdd').onclick=async()=>{const name=$('#pName').value.trim(),kind=$('#pKind').value,max=+$('#pMax').value||0,q=+$('#pQ').value||0;
+  if(!name)return toast('Give the preset a name','err');if(kind==='video'&&!max)return toast('Set a max height','err');
+  await patchSettings({presets:[...(window._s.presets||[]),{name,kind,fmt:kind==='video'?'mp4':$('#pFmt').value,max,quality:q}]});$('#pName').value=$('#pMax').value=$('#pQ').value='';toast('Preset added')};
+$('#plist').onclick=async e=>{const i=e.target.closest('[data-pdel]');if(!i)return;const a=[...(window._s.presets||[])];a.splice(+i.dataset.pdel,1);await patchSettings({presets:a});toast('Removed')};
+$('#rAdd').onclick=async()=>{const action=$('#rAct').value,lab=$('#rAct').selectedOptions[0].textContent.replace(/[^\w ]+/g,'').trim();
+  let folder=$('#rFolder').value.trim();if(!folder){const base=($('#sWatch').value||'').replace(/[\\/][^\\/]*$/,'');folder=(base||'C:\\Instalink')+'\\Auto - '+lab}
+  await patchSettings({rules:[...(window._s.rules||[]),{id:'',folder,action,sendPhone:$('#rSend').checked,on:true}]});$('#rFolder').value='';toast('Folder ready — drop files into it');};
+$('#rlist').onclick=async e=>{const d=e.target.closest('[data-rdel]'),o=e.target.closest('[data-ropen]'),t=e.target.closest('[data-ron]');
+  const a=[...(window._s.rules||[])];
+  if(d){a.splice(+d.dataset.rdel,1);await patchSettings({rules:a});toast('Removed')}
+  else if(o){await api('/api/openfolder?path='+encodeURIComponent(a[+o.dataset.ropen].folder))}
+  else if(t){a[+t.dataset.ron].on=t.checked;await patchSettings({rules:a})}};
+$('#sShell').onchange=async e=>{const r=await api('/api/shell?on='+(e.target.checked?1:0),{method:'POST'});const j=await r.json();e.target.checked=j.on;toast(j.on?'Added to the Explorer right-click menu':'Removed from Explorer')};
 async function saveSettings(){await api('/api/settings',{method:'POST',body:JSON.stringify({filesDir:$('#sFiles').value.trim(),watchDir:$('#sWatch').value.trim(),autoOpen:$('#sOpen').checked,clipSync:$('#sClip').checked,autoJpg:$('#sJpg').checked})});toast('Saved')}
 ['#sFiles','#sWatch','#sOpen','#sClip','#sJpg'].forEach(x=>$(x).onchange=saveSettings);
 $('#oFiles').onclick=()=>api('/api/openfolder');$('#oWatch').onclick=()=>api('/api/openfolder?which=watch');

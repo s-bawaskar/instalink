@@ -26,7 +26,13 @@ new Shortcut → *Show in Share Sheet* → **Get Contents of URL** → URL `http
 | Inbox | Send links/text/files either way; live updates; history |
 | Notes | Synced, autosaved; simultaneous edits keep a "conflict copy"; edits made while offline queue and sync on reconnect |
 | Watch folder | Drop a file in the *send folder* (tray menu) → it appears on the phone |
-| Convert | Per-file **Convert ▾**: HEIC/WebP/PNG→JPG, PNG, resize, compress; PDF merge / extract pages / compress; video compress, audio→MP3 (needs FFmpeg; auto-detected, or one-click install) |
+| Convert | Format tiles (JPG/PNG/WebP/BMP/TIFF/PDF, MP3/WAV/OGG/M4A/MP4/WebM, zip/unzip, md→html, csv↔json), resize, compress, **crop**; PDF merge / extract pages / compress; batch + zip-all. Video/audio need FFmpeg (auto-detected, or one-click install) |
+| Radial wheel | **Ctrl+press and slide** (mouse), **right-click**, or **long-press** (touch) on a file in the Inbox → a wheel of everything it can become; release on one to run it |
+| Presets | One-tap recipes (chat, Instagram, thumbnail, best-quality JPG, small video…) in every convert menu; add your own in Devices → Presets |
+| Auto-convert folders | Devices → Auto-convert folders: drop a file in the folder and it's converted (results in `Converted`, originals in `Done`), optionally sent to the phone |
+| Explorer | Devices → *Explorer right-click menu & Send to*: right-click any file → **Convert with Instalink** (opens the Convert tab with it loaded) or **Send to phone**. Windows 11: under *Show more options* |
+| Command line | `instalink convert photo.heic jpg`, `instalink convert a.png --preset chat`, `instalink compress file.pdf`, `instalink formats file` — `--out`, `--max`, `--quality`, `--send`. Works from any terminal |
+| Paste & copy | Paste text/images/files into the message box (Ctrl+V; long-press → Paste on iPhone); the copy button on a received file puts it on the PC clipboard (file + image) |
 | Clipboard | **Ctrl+Alt+C** sends the PC clipboard to the phone. Optional auto-sync in settings (off by default) |
 | Quick note | **Ctrl+Alt+N** |
 | Tray | Start with Windows, auto-open links from phone, open folders |

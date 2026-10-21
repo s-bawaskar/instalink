@@ -109,7 +109,9 @@ func dib(img image.Image) []byte {
 	rgba := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(rgba, rgba.Bounds(), img, b.Min, draw.Src)
 	out := make([]byte, 40+w*h*4)
-	le32 := func(o int, v uint32) { out[o], out[o+1], out[o+2], out[o+3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24) }
+	le32 := func(o int, v uint32) {
+		out[o], out[o+1], out[o+2], out[o+3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24)
+	}
 	le32(0, 40)
 	le32(4, uint32(w))
 	le32(8, uint32(h)) // positive = bottom-up

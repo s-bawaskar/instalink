@@ -48,23 +48,26 @@ type Note struct {
 }
 
 type Settings struct {
-	FilesDir string `json:"filesDir"` // where received/converted files are saved
-	WatchDir string `json:"watchDir"` // anything dropped here is sent to the phone
-	AutoOpen bool   `json:"autoOpen"` // open links from the phone on this PC
-	ClipSync bool   `json:"clipSync"` // mirror clipboard text between devices
-	AutoJPG  bool   `json:"autoJpg"`  // convert HEIC photos from the phone to JPG on arrival
+	FilesDir string   `json:"filesDir"` // where received/converted files are saved
+	WatchDir string   `json:"watchDir"` // anything dropped here is sent to the phone
+	AutoOpen bool     `json:"autoOpen"` // open links from the phone on this PC
+	ClipSync bool     `json:"clipSync"` // mirror clipboard text between devices
+	AutoJPG  bool     `json:"autoJpg"`  // convert HEIC photos from the phone to JPG on arrival
+	Presets  []Preset `json:"presets"`  // user-defined quality/size presets
+	Rules    []Rule   `json:"rules"`    // auto-convert folders
 }
 
 type Store struct {
-	mu       sync.Mutex
-	dir      string
-	Tokens   map[string]string `json:"tokens"` // device token -> device name
-	Items    []Item            `json:"items"`
-	Paths    map[string]string `json:"paths"` // file item id -> absolute path on this PC
-	Notes    map[string]*Note  `json:"notes"`
-	Settings Settings          `json:"settings"`
-	pairing  map[string]time.Time
-	subs     map[chan string]bool
+	mu        sync.Mutex
+	dir       string
+	Tokens    map[string]string `json:"tokens"` // device token -> device name
+	Items     []Item            `json:"items"`
+	Paths     map[string]string `json:"paths"` // file item id -> absolute path on this PC
+	Notes     map[string]*Note  `json:"notes"`
+	Settings  Settings          `json:"settings"`
+	pairing   map[string]time.Time
+	subs      map[chan string]bool
+	localSubs int // open windows on this PC (SSE streams from loopback)
 }
 
 func newID() string {
@@ -135,6 +138,10 @@ func uniquePath(dir, name string) string {
 type Server struct {
 	st   *Store
 	port int
+
+	stageMu sync.Mutex // files handed over from Explorer, waiting for the Convert tab
+	staged  []Item
+	stageT  *time.Timer
 }
 
 func isLocal(r *http.Request) bool {
@@ -201,6 +208,8 @@ func (sv *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	st := sv.st
 
+	sv.extRoutes(mux)
+
 	// --- pairing ---
 	mux.HandleFunc("/api/pair/new", sv.localOnly(func(w http.ResponseWriter, r *http.Request) {
 		code := newID()
@@ -235,7 +244,31 @@ func (sv *Server) routes() http.Handler {
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: "it", Value: tok, Path: "/", MaxAge: 10 * 365 * 24 * 3600})
-		http.Redirect(w, r, "/#token="+tok, http.StatusSeeOther)
+		// The token rides in the URL (not just storage): a home-screen web app on iOS has its own
+		// empty storage, so the page it launches must be able to log itself in.
+		http.Redirect(w, r, "/?t="+tok, http.StatusSeeOther)
+	})
+	// Manifest whose start_url carries the device token, so "Add to Home Screen" launches already paired.
+	mux.HandleFunc("/manifest.json", func(w http.ResponseWriter, r *http.Request) {
+		start := "/"
+		if t := r.URL.Query().Get("t"); t != "" {
+			st.mu.Lock()
+			_, ok := st.Tokens[t]
+			st.mu.Unlock()
+			if ok {
+				start = "/?t=" + t
+			}
+		}
+		w.Header().Set("Content-Type", "application/manifest+json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(map[string]any{
+			"name": "Instalink", "short_name": "Instalink", "start_url": start, "scope": "/", "display": "standalone",
+			"background_color": "#090b12", "theme_color": "#5b5cf0",
+			"icons": []map[string]string{
+				{"src": "/icon.png?s=192", "sizes": "192x192", "type": "image/png"},
+				{"src": "/icon.png?s=512", "sizes": "512x512", "type": "image/png"},
+			},
+		})
 	})
 	mux.HandleFunc("/api/me", func(w http.ResponseWriter, r *http.Request) {
 		d := sv.device(r)
@@ -261,8 +294,8 @@ func (sv *Server) routes() http.Handler {
 		st.mu.Lock()
 		defer st.mu.Unlock()
 		if r.Method == http.MethodPost {
-			var in Settings
-			if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in) != nil {
+			in := st.Settings // fields the client omits keep their current value
+			if json.NewDecoder(io.LimitReader(r.Body, 1<<18)).Decode(&in) != nil {
 				http.Error(w, "bad json", 400)
 				return
 			}
@@ -271,6 +304,14 @@ func (sv *Server) routes() http.Handler {
 			}
 			if in.WatchDir == "" {
 				in.WatchDir = st.Settings.WatchDir
+			}
+			for i := range in.Rules { // new auto-convert folders get an id and are created right away
+				if in.Rules[i].ID == "" {
+					in.Rules[i].ID = newID()
+				}
+				if in.Rules[i].Folder != "" {
+					os.MkdirAll(in.Rules[i].Folder, 0o755)
+				}
 			}
 			st.Settings = in
 			st.save()
@@ -284,7 +325,19 @@ func (sv *Server) routes() http.Handler {
 		if r.URL.Query().Get("which") == "watch" {
 			dir = st.Settings.WatchDir
 		}
+		if p := r.URL.Query().Get("path"); p != "" { // only folders that belong to an auto-convert rule
+			dir = ""
+			for _, ru := range st.Settings.Rules {
+				if ru.Folder == p {
+					dir = p
+				}
+			}
+		}
 		st.mu.Unlock()
+		if dir == "" {
+			http.NotFound(w, r)
+			return
+		}
 		os.MkdirAll(dir, 0o755)
 		openFolder(dir)
 		w.WriteHeader(204)
@@ -426,7 +479,7 @@ func (sv *Server) routes() http.Handler {
 		st.mu.Lock()
 		p := st.Paths[r.URL.Query().Get("id")]
 		st.mu.Unlock()
-		writeJSON(w, opsFor(p, ffmpegPath(st.dir) != ""))
+		writeJSON(w, sv.allOps(p))
 	}))
 	mux.HandleFunc("/api/tools/run", sv.auth(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -511,10 +564,17 @@ func (sv *Server) routes() http.Handler {
 		ch := make(chan string, 16)
 		st.mu.Lock()
 		st.subs[ch] = true
+		local := isLocal(r)
+		if local {
+			st.localSubs++
+		}
 		st.mu.Unlock()
 		defer func() {
 			st.mu.Lock()
 			delete(st.subs, ch)
+			if local {
+				st.localSubs--
+			}
 			st.mu.Unlock()
 		}()
 		fmt.Fprint(w, ": hi\n\n")
@@ -589,8 +649,20 @@ func (sv *Server) addFile(path string, size int64, from string) Item {
 var theServer *Server
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "convert", "compress", "formats", "help", "--help", "-h":
+			os.Exit(runCLI(os.Args[1:]))
+		}
+	}
 	port := flag.Int("port", 8765, "port to listen on")
+	send := flag.Bool("send", false, "send the given files to the phone instead of opening them in Convert")
 	flag.Parse()
+	files := flag.Args() // from Explorer's right-click / Send to
+	mode := "convert"
+	if *send {
+		mode = "send"
+	}
 
 	appdata, _ := os.UserConfigDir()
 	dir := filepath.Join(appdata, "Instalink")
@@ -600,7 +672,10 @@ func main() {
 	}
 
 	ln, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", *port))
-	if err != nil { // already running: just bring up the window
+	if err != nil { // already running: hand over the files, or just bring up the window
+		if len(files) > 0 && postExt(*port, mode, files) {
+			return
+		}
 		openApp(fmt.Sprintf("http://localhost:%d/", *port))
 		return
 	}
@@ -613,6 +688,10 @@ func main() {
 
 	go func() { log.Fatal(http.Serve(ln, sv.routes())) }()
 	go sv.watchLoop()
+	go sv.rulesLoop()
 	go sv.clipboardLoop()
+	if len(files) > 0 {
+		go sv.ext(mode, files)
+	}
 	runDesktop(sv) // tray + hotkeys; blocks until Quit
 }
