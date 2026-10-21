@@ -3,6 +3,21 @@
 Lightweight phone ↔ PC bridge: links, files, a synced notepad, and quick convert/compress tools.
 One small Windows exe (tray app) + a web page your phone opens. LAN only, no account, no cloud.
 
+## Why this exists
+
+Two everyday annoyances:
+
+1. **Moving things between phone and PC.** Links, snippets, photos and files ended up in WhatsApp "message yourself" chats, email drafts or cables, just to get from one device to the other.
+2. **Converting files.** HEIC photos, PDFs and videos meant opening a converter website and uploading private files to a stranger's server, usually behind ads and size limits.
+
+Instalink replaces both with one small program on the PC: send anything to the other device, and convert it on the spot. It stays on the home Wi-Fi, needs no account, and nothing is uploaded anywhere.
+
+## How it was built
+
+The problem, the constraints and the product decisions are mine: lightweight (one small exe), LAN-only, no cloud, and nothing that needs a separate install unless it is optional (FFmpeg is downloaded on demand). I use it every day on my own PC and iPhone, and most of the later work came from what broke there: the PC page not updating when the phone sent something, the home-screen icon losing its login (iOS gives home-screen apps their own empty storage), and iOS refusing background clipboard access, which is why phone-to-PC clipboard sync was dropped.
+
+Most of the code was written with an AI assistant (Claude Code) working from my direction and my bug reports. I review and test what it produces, and the tests in `internal/` cover the parts that are easiest to get subtly wrong (image orientation, crop/resize, PDF tools, conversions).
+
 ## Run
 
 ```
