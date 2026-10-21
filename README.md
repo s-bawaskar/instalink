@@ -16,7 +16,7 @@ Instalink replaces both with one small program on the PC: send anything to the o
 
 The problem, the constraints and the product decisions are mine: lightweight (one small exe), LAN-only, no cloud, and nothing that needs a separate install unless it is optional (FFmpeg is downloaded on demand). I use it every day on my own PC and iPhone, and most of the later work came from what broke there: the PC page not updating when the phone sent something, the home-screen icon losing its login (iOS gives home-screen apps their own empty storage), and iOS refusing background clipboard access, which is why phone-to-PC clipboard sync was dropped.
 
-Most of the code was written with an AI assistant (Claude Code) working from my direction and my bug reports. I review and test what it produces, and the tests in `internal/` cover the parts that are easiest to get subtly wrong (image orientation, crop/resize, PDF tools, conversions).
+The tests in `internal/` cover the parts that are easiest to get subtly wrong: image orientation, crop/resize, PDF tools and conversions.
 
 ## Run
 

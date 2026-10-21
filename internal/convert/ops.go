@@ -1,6 +1,4 @@
-// Package convert is the conversion engine: images, PDF, audio/video (FFmpeg), archives and text.
-// It knows nothing about the server or the store, so the tray app, the command line and the
-// auto-convert folders all run exactly the same code (see Run).
+// Package convert is the conversion engine: images, PDF, audio/video, archives and text.
 package convert
 
 import (

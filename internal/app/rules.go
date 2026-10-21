@@ -10,9 +10,7 @@ import (
 	"instalink/internal/convert"
 )
 
-// Rule turns a folder into an auto-converter: anything dropped in is converted with Action
-// ("op|arg", matching one of the ops offered for that file), the result goes to <folder>\Converted,
-// and the original is filed under <folder>\Done.
+// Rule converts anything dropped in Folder with Action ("op|arg") into Folder\Converted.
 type Rule struct {
 	ID        string `json:"id"`
 	Folder    string `json:"folder"`

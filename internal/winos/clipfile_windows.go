@@ -33,8 +33,7 @@ func gmem(b []byte) (uintptr, error) {
 	return h, nil
 }
 
-// ClipFile puts a received file on the clipboard: as a file (paste into Explorer, chats, mail) and,
-// for images, also as pixels (paste into Paint, Word, Slack…).
+// ClipFile puts a file on the clipboard, and images also as pixels.
 func ClipFile(path string, isImage bool) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {

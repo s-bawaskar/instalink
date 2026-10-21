@@ -1,8 +1,4 @@
-// Package app is the Instalink server: persisted state, the HTTP/SSE API the PWA talks to,
-// background loops (send folder, auto-convert folders, clipboard) and the Windows tray.
-//
-// The files are grouped by feature: store (data + persistence), pair, inbox, tools, notes, events,
-// settings, ext (Explorer hand-off), static (embedded UI), watch/rules/clipboard (loops), desktop_windows (tray).
+// Package app is the Instalink server: state, the HTTP API for the PWA, background loops and the tray.
 package app
 
 import (

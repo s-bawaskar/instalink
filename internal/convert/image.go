@@ -24,8 +24,7 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-// imageTool decodes an image (honouring JPEG EXIF orientation), applies the op and writes the result
-// into outDir. Ops: img-<fmt>, img-resize, img-compress, and img-adv (crop/max/q/fmt/tag parameters).
+// imageTool applies an image op (honouring EXIF orientation) and writes the result into outDir.
 func imageTool(op, in, stem, arg, outDir string) (string, error) {
 	raw, err := os.ReadFile(in)
 	if err != nil {
