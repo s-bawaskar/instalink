@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-let token=null,device='',filter='all',query='',isLocal=false,ffmpeg=false,tab='inbox',unread=0,items=[],notes=[],cur=null,dirty=false,timer=null;
+let fastUrl='',token=null,device='',filter='all',query='',isLocal=false,ffmpeg=false,tab='inbox',unread=0,items=[],notes=[],cur=null,dirty=false,timer=null;
 const picked=new Set(),busySet=new Set(),seen=new Set();let firstPaint=true;
 const ICON=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 // The login token comes from the URL (?t=… — set by pairing and baked into the home-screen icon) or storage.
@@ -72,9 +72,14 @@ async function init(){
 }
 // Opened through the internet relay while actually at home? Offer the direct LAN address for full-speed files.
 async function checkFast(){
-  try{const j=await (await api('/api/lan')).json();
-    if(j.same&&j.url){const a=$('#fast');a.href=j.url+'/?t='+token;a.classList.remove('hide')}}catch{}
+  try{const j=await (await api('/api/lan')).json();if(!j.url)return;
+    fastUrl=j.url+'/?t='+token;
+    if(j.same){const a=$('#fast');a.href=fastUrl;a.classList.remove('hide')}
+    $$('#live,#live2').forEach(p=>{p.style.cursor='pointer';p.title='Tap to try the direct Wi-Fi link'})}catch{}
 }
+// manual switch: the phone's IP can be masked (iCloud Private Relay), so detection may miss a home network
+$$('#live,#live2').forEach(p=>p.onclick=()=>{
+  if(fastUrl&&location.protocol==='https:'&&confirm('Try the direct home Wi-Fi link? It only works when this phone is on the same network as the PC.'))location.href=fastUrl});
 async function refresh(){
   try{const [ri,rn]=await Promise.all([api('/api/items'),api('/api/notes')]);if(!ri.ok||!rn.ok)return;
     items=await ri.json();notes=await rn.json();

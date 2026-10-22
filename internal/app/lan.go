@@ -17,15 +17,14 @@ func (sv *Server) lanRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/lan", sv.auth(func(w http.ResponseWriter, r *http.Request) {
 		// nginx sets X-Forwarded-For to the caller's address; a direct LAN request has none.
 		phone := r.Header.Get("X-Forwarded-For")
-		same := false
+		// Only requests that came through the relay carry the header. The address is always returned: the
+		// phone's own IP can be masked (iCloud Private Relay), so "same" is a hint and the user can still try it.
+		same, url := false, ""
 		if sv.tun != nil && phone != "" {
 			pc := sv.publicIP()
 			same = phone == pc
-			log.Printf("lan: phone=%q pc=%q same=%v", phone, pc, same)
-		}
-		url := ""
-		if same {
 			url = fmt.Sprintf("http://%s:%d", lanIP(), sv.port)
+			log.Printf("lan: phone=%q pc=%q same=%v", phone, pc, same)
 		}
 		writeJSON(w, map[string]any{"same": same, "url": url})
 	}))
