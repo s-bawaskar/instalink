@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -20,7 +19,7 @@ func (sv *Server) pairRoutes(mux *http.ServeMux) {
 		st.mu.Lock()
 		st.pairing[code] = time.Now().Add(5 * time.Minute)
 		st.mu.Unlock()
-		writeJSON(w, map[string]string{"url": fmt.Sprintf("http://%s:%d/pair?c=%s", lanIP(), sv.port, code)})
+		writeJSON(w, map[string]string{"url": sv.baseURL() + "/pair?c=" + code})
 	}))
 	mux.HandleFunc("/api/pair/qr", sv.localOnly(func(w http.ResponseWriter, r *http.Request) {
 		png, _ := qrcode.Encode(r.URL.Query().Get("u"), qrcode.Medium, 280)

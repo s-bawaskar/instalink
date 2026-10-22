@@ -2,3 +2,5 @@ instalink.exe
 *.exe
 *.bak
 *.log
+*.pem
+*.key

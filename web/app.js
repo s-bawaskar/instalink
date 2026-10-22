@@ -66,8 +66,14 @@ async function init(){
   $('#scLink').textContent=`${base}/api/send?t=${t}`;$('#scClip').textContent=`${base}/api/clipboard?t=${t}`;$('#scFile').textContent=`${base}/api/upload?t=${t}&name=<filename>`;
   [items,notes]=await Promise.all([api('/api/items').then(r=>r.json()),api('/api/notes').then(r=>r.json())]);
   renderItems();renderNotes();live();fetchStage();
+  if(!isLocal&&location.protocol==='https:')checkFast();
   try{const t0=localStorage.getItem('tab');if(t0&&t0!=='inbox')go(t0)}catch{}
   if(location.hash==='#quicknote'){history.replaceState(null,'',location.pathname);go('notes');await $('#newnote').onclick();$('#ntitle').value='';$('#nbody').focus()}
+}
+// Opened through the internet relay while actually at home? Offer the direct LAN address for full-speed files.
+async function checkFast(){
+  try{const j=await (await api('/api/lan')).json();
+    if(j.same&&j.url){const a=$('#fast');a.href=j.url+'/?t='+token;a.classList.remove('hide')}}catch{}
 }
 async function refresh(){
   try{const [ri,rn]=await Promise.all([api('/api/items'),api('/api/notes')]);if(!ri.ok||!rn.ok)return;

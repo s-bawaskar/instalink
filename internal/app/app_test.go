@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -58,5 +60,25 @@ func TestTextVsLink(t *testing.T) {
 	}
 	if it := sv.addText("see https://example.com", "laptop"); it.Kind != "text" {
 		t.Fatalf("got %s", it.Kind)
+	}
+}
+
+// Tunnelled requests reach us from 127.0.0.1 but must never pass for the laptop.
+func TestTunnelRequestsAreRemote(t *testing.T) {
+	sv := newTestServer(t)
+	get := func(h http.Handler, path string) int {
+		req := httptest.NewRequest("GET", path, nil)
+		req.RemoteAddr = "127.0.0.1:50000"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for _, path := range []string{"/api/me", "/api/settings", "/api/pair/new"} {
+		if c := get(markRemote(sv.routes()), path); c != http.StatusUnauthorized && c != http.StatusForbidden {
+			t.Fatalf("%s via tunnel: status %d, want 401/403", path, c)
+		}
+	}
+	if c := get(sv.routes(), "/api/me"); c != http.StatusOK {
+		t.Fatalf("direct loopback must still be the laptop, got %d", c)
 	}
 }

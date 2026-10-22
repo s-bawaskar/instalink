@@ -2,6 +2,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net"
@@ -17,12 +18,31 @@ type Server struct {
 	st   *Store
 	port int
 
+	tun *tunnelConf // optional relay through the user's VPS, see tunnel.go
+
+	ipMu sync.Mutex // cached public address, see lan.go
+	ip   string
+	ipAt time.Time
+
 	stageMu sync.Mutex // files handed over from Explorer, waiting for the Convert tab
 	staged  []Item
 	stageT  *time.Timer
 }
 
+type remoteKey struct{}
+
+// markRemote flags every request on a listener as coming from outside this PC. The VPS tunnel needs it:
+// tunnelled connections arrive from 127.0.0.1 and would otherwise pass for the laptop itself.
+func markRemote(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), remoteKey{}, true)))
+	})
+}
+
 func isLocal(r *http.Request) bool {
+	if r.Context().Value(remoteKey{}) != nil {
+		return false
+	}
 	h, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(h)
 	return ip != nil && ip.IsLoopback()
@@ -99,13 +119,21 @@ func LoadSettings(dir string) Settings {
 func New(dir string, port int) *Server {
 	st := &Store{dir: dir, pairing: map[string]time.Time{}, subs: map[chan string]bool{}}
 	st.load()
-	return &Server{st: st, port: port}
+	sv := &Server{st: st, port: port}
+	if c, ok := loadTunnel(dir); ok {
+		sv.tun = &c
+	}
+	return sv
 }
 
 // Serve starts the HTTP server on ln and the background loops. It returns immediately.
 func (sv *Server) Serve(ln net.Listener) {
 	log.Printf("Instalink on %s:%d, data %s", lanIP(), sv.port, sv.st.dir)
-	go func() { log.Fatal(http.Serve(ln, sv.routes())) }()
+	h := sv.routes()
+	go func() { log.Fatal(http.Serve(ln, h)) }()
+	if sv.tun != nil {
+		sv.serveTunnel(h)
+	}
 	go sv.watchLoop()
 	go sv.rulesLoop()
 	go sv.clipboardLoop()
@@ -121,6 +149,7 @@ func (sv *Server) routes() http.Handler {
 	sv.noteRoutes(mux)
 	sv.eventRoutes(mux)
 	sv.extRoutes(mux)
+	sv.lanRoutes(mux)
 	sv.staticRoutes(mux)
 	return mux
 }
