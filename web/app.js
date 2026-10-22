@@ -81,7 +81,9 @@ async function refresh(){
     if(cur&&!dirty){const f=notes.find(n=>n.id===cur.id);if(f&&f.version!==cur.version){cur=f;$('#ntitle').value=f.title;$('#nbody').value=f.body}}
     renderItems();renderNotes()}catch{}
 }
-function setLive(on){$$('#live,#live2').forEach(p=>{p.classList.toggle('on',on);p.querySelector('b').textContent=on?'Live':'Offline'})}
+// how this device reaches the PC: on the PC itself, direct over Wi-Fi (http LAN address), or via the VPS (https)
+const route=()=>isLocal?'This PC':location.protocol==='https:'?'Internet':'Wi-Fi';
+function setLive(on){$$('#live,#live2').forEach(p=>{p.classList.toggle('on',on);p.querySelector('b').textContent=on?'Live · '+route():'Offline'})}
 function live(){
   const es=new EventSource('/api/events'+(token?'?t='+token:''));
   es.onopen=()=>{setLive(true);flushPending();refresh()};es.onerror=()=>setLive(false);
