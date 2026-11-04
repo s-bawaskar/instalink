@@ -79,10 +79,14 @@ func (sv *Server) pairRoutes(mux *http.ServeMux) {
 			http.Error(w, "not paired", http.StatusUnauthorized)
 			return
 		}
+		inet := ""
+		if sv.tun != nil {
+			inet = strings.TrimRight(sv.tun.PublicURL, "/")
+		}
 		st.mu.Lock()
 		defer st.mu.Unlock()
 		writeJSON(w, map[string]any{"device": d, "local": isLocal(r), "devices": st.Tokens,
-			"ffmpeg": convert.FFmpegPath(st.dir) != ""})
+			"ffmpeg": convert.FFmpegPath(st.dir) != "", "inet": inet})
 	})
 	mux.HandleFunc("/api/revoke", sv.localOnly(func(w http.ResponseWriter, r *http.Request) {
 		st.mu.Lock()

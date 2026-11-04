@@ -109,6 +109,7 @@ func (c *tunnelConf) once(local string) error {
 	if err != nil {
 		return err
 	}
+	conn.SetDeadline(time.Now().Add(20 * time.Second)) // the handshake has no timeout of its own
 	cc, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
 	if err != nil {
 		conn.Close()
@@ -120,6 +121,7 @@ func (c *tunnelConf) once(local string) error {
 	if err != nil {
 		return err
 	}
+	conn.SetDeadline(time.Time{})
 	log.Printf("tunnel: up, %s -> this PC", c.PublicURL)
 
 	// A laptop that slept leaves a dead connection that TCP alone notices late; probe it.

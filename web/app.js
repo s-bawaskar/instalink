@@ -1,10 +1,11 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-let fastUrl='',token=null,device='',filter='all',query='',isLocal=false,ffmpeg=false,tab='inbox',unread=0,items=[],notes=[],cur=null,dirty=false,timer=null;
+let fastUrl='',inetUrl='',fails=0,token=null,device='',filter='all',query='',isLocal=false,ffmpeg=false,tab='inbox',unread=0,items=[],notes=[],cur=null,dirty=false,timer=null;
 const picked=new Set(),busySet=new Set(),seen=new Set();let firstPaint=true;
 const ICON=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 // The login token comes from the URL (?t=… — set by pairing and baked into the home-screen icon) or storage.
 // iOS gives a home-screen app its own empty storage, so the URL is the source of truth and storage the backup.
-{const m=location.search.match(/[?&]t=(\w+)/)||location.hash.match(/token=(\w+)/);
+{if(/[?&]nofast=1/.test(location.search))try{sessionStorage.setItem('nofast','1')}catch{}
+  const m=location.search.match(/[?&]t=(\w+)/)||location.hash.match(/token=(\w+)/);
   if(m){token=m[1];try{localStorage.setItem('it',token)}catch{}}else{try{token=localStorage.getItem('it')}catch{}}
   // keep the token in the address so "Add to Home Screen" from here captures a self-logging-in link
   if(token&&!m){history.replaceState(null,'','/?t='+token)}else if(m&&location.hash)history.replaceState(null,'','/?t='+token);
@@ -46,6 +47,14 @@ async function copyItem(it){
   if(isImg(it.name)&&await copyImage(fileUrl(it))){toast('Image copied');return true}
   toast('Your browser can\'t copy this here — use Download','err');return false}
 
+// Home-screen apps on iOS open download links in a viewer with no share button; the share sheet has "Save to Files".
+let canShare=false; // set in init() once we know this isn't the PC
+async function shareItem(it){
+  try{const b=await (await fetch(fileUrl(it))).blob(),f=new File([b],it.name,{type:b.type||'application/octet-stream'});
+    if(navigator.canShare&&!navigator.canShare({files:[f]})){toast('Can\'t share this file type','err');return}
+    await navigator.share({files:[f]})}
+  catch(e){if(e&&e.name!=='AbortError')toast('Share failed — try again','err')}}
+
 // ---- sheets ----
 const sheet=$('#sheet');function openSheet(title,html){$('#sheetT').textContent=title;$('#sheetB').innerHTML=html;if(!sheet.open)sheet.showModal()}
 $$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close()})});
@@ -53,11 +62,15 @@ $$('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d||e.targe
 // ---- init / live ----
 async function init(){
   let r;try{r=await api('/api/me')}catch{r=null}
+  if(!r&&++fails>=3&&inetUrl&&location.protocol==='http:'&&!/^(localhost|127\.)/.test(location.hostname)){
+    location.replace(inetUrl+'/?t='+token+'&nofast=1');return} // direct Wi-Fi link is gone (left home): use the internet one
   if(!r){ // PC asleep, Instalink not running, off Wi-Fi, or the PC's address changed — say so and keep trying
     $('#offline').classList.remove('hide');$('#unpaired').classList.add('hide');$('#app').classList.add('hide');clearTimeout(window._retry);window._retry=setTimeout(init,4000);return}
   $('#offline').classList.add('hide');
   if(!r.ok){$('#unpaired').classList.remove('hide');return}
-  const me=await r.json();isLocal=me.local;device=me.device;ffmpeg=me.ffmpeg;
+  fails=0;const me=await r.json();isLocal=me.local;
+  if(me.inet){inetUrl=me.inet;try{localStorage.setItem('inet',me.inet)}catch{}}
+  isLocal=me.local;canShare=!isLocal&&!!navigator.share;device=me.device;ffmpeg=me.ffmpeg;
   $('#who').textContent=me.device;$('#app').classList.remove('hide');
   $('#scLocal').classList.toggle('hide',!isLocal);$('#scPhone').classList.toggle('hide',isLocal);
   if(isLocal){$('#pairbox').classList.remove('hide');$('#setbox').classList.remove('hide');$('#autobox').classList.remove('hide');newQR();loadSettings();loadAuto();api('/api/shell').then(r=>r.json()).then(j=>$('#sShell').checked=j.on).catch(()=>{})}
@@ -74,12 +87,16 @@ async function init(){
 async function checkFast(){
   try{const j=await (await api('/api/lan')).json();if(!j.url)return;
     fastUrl=j.url+'/?t='+token;
+    let skip=false;try{skip=sessionStorage.getItem('nofast')==='1'}catch{}
+    // at home: Wi-Fi comes first, so go straight to the direct link unless we just fell back from it
+    if(j.same&&!skip){location.replace(fastUrl);return}
     if(j.same){const a=$('#fast');a.href=fastUrl;a.classList.remove('hide')}
     $$('#live,#live2').forEach(p=>{p.style.cursor='pointer';p.title='Tap to try the direct Wi-Fi link'})}catch{}
 }
 // manual switch: the phone's IP can be masked (iCloud Private Relay), so detection may miss a home network
 $$('#live,#live2').forEach(p=>p.onclick=()=>{
-  if(fastUrl&&location.protocol==='https:'&&confirm('Try the direct home Wi-Fi link? It only works when this phone is on the same network as the PC.'))location.href=fastUrl});
+  if(fastUrl&&location.protocol==='https:'){if(confirm('Try the direct home Wi-Fi link? It only works when this phone is on the same network as the PC.'))location.href=fastUrl}
+  else if(inetUrl&&location.protocol==='http:'&&!isLocal&&confirm('Switch to the internet link?'))location.href=inetUrl+'/?t='+token+'&nofast=1'});
 async function refresh(){
   try{const [ri,rn]=await Promise.all([api('/api/items'),api('/api/notes')]);if(!ri.ok||!rn.ok)return;
     items=await ri.json();notes=await rn.json();
@@ -140,7 +157,7 @@ function renderItems(){
       const pdf=extOf(i.name)==='pdf'?`<button class="sel" data-a="pick" aria-label="Select to merge">${ICON('check')}</button>`:'';
       if(pdf)lead=lead.replace(/<\/div>$/,pdf+'</div>');
       body=`<div class="ti"><a href="${fileUrl(i)}" download="${esc(i.name)}">${esc(i.name)}</a></div><div class="sub">${sz(i.size)} · ${meta}</div>`;
-      acts=`<button class="icon-btn" data-a="copy" title="${isLocal?'Copy to clipboard':'Copy'}">${ICON('copy')}</button><a class="icon-btn" href="${fileUrl(i)}" download="${esc(i.name)}" title="Download">${ICON('download')}</a><button class="icon-btn" data-a="conv" title="Convert">${ICON('sparkle')}</button>`}
+      acts=`<button class="icon-btn" data-a="copy" title="${isLocal?'Copy to clipboard':'Copy'}">${ICON('copy')}</button>${canShare?`<button class="icon-btn" data-a="share" title="Save / Share">${ICON('share')}</button>`:`<a class="icon-btn" href="${fileUrl(i)}" download="${esc(i.name)}" title="Download">${ICON('download')}</a>`}<button class="icon-btn" data-a="conv" title="Convert">${ICON('sparkle')}</button>`}
     else{lead=`<div class="lead kt text">${ICON('type')}</div>`;
       body=`<div class="ti tx" data-a="expand">${esc(i.text)}</div><div class="sub">${meta}</div>`;
       acts=`<button class="icon-btn" data-a="copy" title="Copy">${ICON('copy')}</button>`}
@@ -156,6 +173,7 @@ $('#items').onclick=async e=>{
   const a=el.dataset.a;
   if(a==='copy'){const ok=await copyItem(it);if(ok){el.classList.add('ok');el.innerHTML=ICON('check');setTimeout(()=>{el.classList.remove('ok');el.innerHTML=ICON('copy')},1300)}}
   else if(a==='del'){card.style.transition='opacity .2s,transform .2s';card.style.opacity=0;card.style.transform='translateX(24px)';await api('/api/items/delete?id='+it.id);toast('Removed')}
+  else if(a==='share')shareItem(it);
   else if(a==='conv')openConvert(it.id);
   else if(a==='expand')el.classList.toggle('open');
   else if(a==='view')openLightbox(it);
@@ -163,7 +181,7 @@ $('#items').onclick=async e=>{
 function mergeBar(){const n=[...picked].filter(id=>items.find(i=>i.id===id)).length;$('#mergebar').classList.toggle('hide',n<2||tab!=='inbox');$('#mergeN').textContent=`${n} PDFs selected`}
 $('#merge').onclick=async()=>{const ids=[...picked];await runTool('pdf-merge',ids.join(','),'',{busy:ids})};
 $('#mergeX').onclick=()=>{picked.clear();renderItems()};
-function openLightbox(it){$('#lbImg').src=fileUrl(it);$('#lbDl').href=fileUrl(it);$('#lbDl').download=it.name;$('#lbCp').onclick=()=>copyItem(it);$('#lb').showModal()}
+function openLightbox(it){$('#lbImg').src=fileUrl(it);$('#lbDl').href=fileUrl(it);$('#lbDl').download=it.name;$('#lbDl').onclick=canShare?e=>{e.preventDefault();shareItem(it)}:null;$('#lbCp').onclick=()=>copyItem(it);$('#lb').showModal()}
 
 // convert menu for an inbox file (sheet), shared op execution, crop
 const fetchOps=id=>api('/api/tools/ops?id='+id).then(r=>r.json());
@@ -375,10 +393,11 @@ async function convertIts(its,{job,st}){
   if(!ops.length){st.textContent='No conversions in common for these files.';return}
   st.textContent=its.length>1?`Convert all ${its.length} files to…`:'Convert to…';
   const done=[];
-  const show=()=>{res.innerHTML=done.map((r,k)=>`<div class="rr" style="animation-delay:${k*40}ms">${ICON('check')}<a href="${fileUrl(r)}" download="${esc(r.name)}">${esc(r.name)}</a><small>${sz(r.size)}</small><button class="icon-btn" data-rc="${r.id}" title="${isLocal?'Copy to clipboard':'Copy'}">${ICON('copy')}</button></div>`).join('')
+  const show=()=>{res.innerHTML=done.map((r,k)=>`<div class="rr" style="animation-delay:${k*40}ms">${ICON('check')}<a href="${fileUrl(r)}" download="${esc(r.name)}">${esc(r.name)}</a><small>${sz(r.size)}</small>${canShare?`<button class="icon-btn" data-rs="${r.id}" title="Save / Share">${ICON('share')}</button>`:''}<button class="icon-btn" data-rc="${r.id}" title="${isLocal?'Copy to clipboard':'Copy'}">${ICON('copy')}</button></div>`).join('')
     +(done.length>1?`<button class="btn sec sm" id="zipall" style="justify-self:start">${ICON('download')}Download all as ZIP</button>`:'');
     res.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>copyItem(items.find(i=>i.id===b.dataset.rc)||done.find(i=>i.id===b.dataset.rc)));
-    const zb=res.querySelector('#zipall');if(zb)zb.onclick=async()=>{const z=await runTool('conv',done.map(r=>r.id).join(','),'zip',{quiet:true});if(z){const a=document.createElement('a');a.href=fileUrl(z);a.download=z.name;a.click()}}};
+    res.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>shareItem(done.find(i=>i.id===b.dataset.rs)));
+    const zb=res.querySelector('#zipall');if(zb)zb.onclick=async()=>{const z=await runTool('conv',done.map(r=>r.id).join(','),'zip',{quiet:true});if(z){if(canShare)return shareItem(z);const a=document.createElement('a');a.href=fileUrl(z);a.download=z.name;a.click()}}};
   ops.forEach((o,k)=>{const b=document.createElement('button');
     if(o.kind==='fmt'){b.className='tile';b.style.setProperty('--c',colorOf(o.arg));b.style.setProperty('--d',k*25+'ms');b.textContent=o.label+(o.needs?' ⚠':'')}
     else{b.className='chip'+(o.kind==='preset'||o.op==='crop'?' pre':'');b.innerHTML=(o.kind==='preset'?ICON('sparkle'):o.op==='crop'?ICON('crop'):'')+esc(o.label)+(o.needs?' ⚠':'')}
