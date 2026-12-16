@@ -16,6 +16,8 @@ Instalink replaces both with one small program on the PC: send anything to the o
 
 The problem, the constraints and the product decisions are mine: lightweight (one small exe), LAN-only, no cloud, and nothing that needs a separate install unless it is optional (FFmpeg is downloaded on demand). I use it every day on my own PC and iPhone, and most of the later work came from what broke there: the PC page not updating when the phone sent something, the home-screen icon losing its login (iOS gives home-screen apps their own empty storage), and iOS refusing background clipboard access, which is why phone-to-PC clipboard sync was dropped.
 
+I wrote this with AI assistance (Claude Code); the design, testing on real devices and decisions are mine, and I take responsibility for the code.
+
 The tests in `internal/` cover the parts that are easiest to get subtly wrong: image orientation, crop/resize, PDF tools and conversions.
 
 ## Install
@@ -30,7 +32,7 @@ The tests in `internal/` cover the parts that are easiest to get subtly wrong: i
 .\scripts\install.ps1    # optional: installs for your user and starts it
 ```
 
-Windows only. Uninstall with `.\scripts\install.ps1 -Uninstall`.
+Windows only. The exe isn't code-signed, so SmartScreen may warn on first run: click **More info → Run anyway**. Building from source needs Go 1.27 or newer (see `go.mod`). Uninstall with `.\scripts\install.ps1 -Uninstall`.
 
 1. Start `instalink.exe`. A tray icon appears (maybe under the `^` arrow). Allow **Private networks** in the Windows Firewall prompt.
 2. Tray → **Open Instalink** → **Devices** tab → scan the QR with your iPhone camera (same Wi-Fi). Each code works once, for 5 minutes.
