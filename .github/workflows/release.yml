@@ -1,0 +1,21 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go build -ldflags '-s -w -H=windowsgui' -o instalink.exe ./cmd/instalink
+      - name: Package
+        run: Compress-Archive -Path instalink.exe, scripts/install.ps1, LICENSE, README.md -DestinationPath instalink-windows.zip
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: instalink-windows.zip

@@ -1,7 +1,7 @@
 # Instalink
 
 Lightweight phone ↔ PC bridge: links, files, a synced notepad, and quick convert/compress tools.
-One small Windows exe (tray app) + a web page your phone opens. LAN only, no account, no cloud.
+One small Windows exe (tray app) + a web page your phone opens. LAN by default, no account, no cloud (an optional self-hosted relay is described below).
 
 ## Why this exists
 
@@ -18,14 +18,19 @@ The problem, the constraints and the product decisions are mine: lightweight (on
 
 The tests in `internal/` cover the parts that are easiest to get subtly wrong: image orientation, crop/resize, PDF tools and conversions.
 
-## Run
+## Install
+
+**Easiest:** download `instalink-windows.zip` from the [Releases](../../releases) page, unzip, and run `install.ps1`
+(right-click → *Run with PowerShell*). It installs for your user (no admin) and starts the app. Or just run `instalink.exe` directly.
+
+**From source** (needs Go: `winget install GoLang.Go`):
 
 ```
 .\scripts\build.ps1      # tests + builds instalink.exe in the repo root
 .\scripts\install.ps1    # optional: installs for your user and starts it
 ```
 
-Requires Go (`winget install GoLang.Go`).
+Windows only. Uninstall with `.\scripts\install.ps1 -Uninstall`.
 
 1. Start `instalink.exe`. A tray icon appears (maybe under the `^` arrow). Allow **Private networks** in the Windows Firewall prompt.
 2. Tray → **Open Instalink** → **Devices** tab → scan the QR with your iPhone camera (same Wi-Fi). Each code works once, for 5 minutes.
@@ -71,13 +76,40 @@ scripts/             build.ps1, install.ps1
 
 Data lives in `%APPDATA%\Instalink` (state, logs, optional FFmpeg); received files in `Downloads\Instalink` (configurable).
 
+## Optional: permanent address via your own VPS
+
+By default the phone reaches the PC at its Wi-Fi address, which changes when your router hands out a new IP (and breaks the home-screen icon). If you have a small VPS with a domain, the PC can dial out to it over SSH and publish itself at a fixed `https://` address that works from anywhere. Nothing runs unless you create the config file.
+
+1. **VPS:** create a restricted user and put a *new* key pair's public key in its `authorized_keys` with
+   `restrict,port-forwarding,permitlisten="127.0.0.1:18765"` in front (no shell). Add an nginx server block for your domain that proxies to `http://127.0.0.1:18765` (get TLS with certbot). Turn off the access log for it: pairing tokens appear in URLs.
+2. **PC:** save the private key somewhere safe and create `%APPDATA%\Instalink\tunnel.json`:
+
+```json
+{
+  "host": "your.vps.example.com",
+  "user": "tunneluser",
+  "keyFile": "tunnel_key",
+  "hostKey": "ssh-ed25519 AAAA... (the VPS host key, from ssh-keyscan)",
+  "remotePort": 18765,
+  "publicUrl": "https://link.example.com"
+}
+```
+
+3. Restart Instalink. The pairing QR now uses `publicUrl`. The host key is pinned, so a fake server can't take over the tunnel.
+
+Tunnelled requests are always treated as remote (never as "this PC"), so they need a paired device token like any other phone. Use a dedicated key for this; never reuse your admin key.
+
 ## Security model
 
 - Binds to the LAN. Anything not on the PC itself needs a device token (issued by QR pairing); revoke devices on the PC.
 - Settings, pairing and installing tools are PC-only.
-- Traffic is plain HTTP on your Wi-Fi. Don't use on untrusted networks.
+- Traffic is plain HTTP on your Wi-Fi. Don't use on untrusted networks. (Over the optional relay it is HTTPS.)
 
 ## Known limits
 
 - iOS can't push to a closed page: items appear when you open Instalink again.
 - The page itself isn't cached for offline use (that requires HTTPS on iOS); only note edits made while the page is open are queued.
+
+## License
+
+[MIT](LICENSE)
